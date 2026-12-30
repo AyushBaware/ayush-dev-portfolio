@@ -452,40 +452,74 @@
     }
   }
 
-  /* Subtle cyan click/tap ripple overlay (transform + opacity only, idle at rest) */
-  .click-ripple-ring {
+  /* Three staggered concentric cyan ripple rings (transform + opacity only, idle at rest) */
+  .click-ripple-burst {
     position: absolute;
     left: 0;
     top: 0;
-    width: 68px;
-    height: 68px;
-    border-radius: 9999px;
-    border: 1.5px solid var(--accent);
-    opacity: 0;
+    width: 140px;
+    height: 140px;
+    transform: translate(-50%, -50%);
     visibility: hidden;
-    transform: translate(-50%, -50%) scale(0.18);
     pointer-events: none;
   }
 
-  .click-ripple-ring.is-active {
+  .click-ripple-burst.is-active {
     visibility: visible;
+  }
+
+  .click-ripple-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border-style: solid;
+    border-color: var(--accent);
+    opacity: 0;
+    transform: scale(0.1);
+    pointer-events: none;
+  }
+
+  .click-ripple-ring-1 {
+    border-width: 2px;
+    --ripple-peak: 0.85;
+  }
+
+  .click-ripple-ring-2 {
+    border-width: 1.5px;
+    --ripple-peak: 0.65;
+  }
+
+  .click-ripple-ring-3 {
+    border-width: 1px;
+    --ripple-peak: 0.45;
+  }
+
+  .click-ripple-burst.is-active .click-ripple-ring {
     will-change: transform, opacity;
-    animation: click-ripple-expand 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: click-ripple-expand 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .click-ripple-burst.is-active .click-ripple-ring-2 {
+    animation-delay: 90ms;
+  }
+
+  .click-ripple-burst.is-active .click-ripple-ring-3 {
+    animation-delay: 180ms;
   }
 
   @keyframes click-ripple-expand {
     0% {
-      opacity: 0.58;
-      transform: translate(-50%, -50%) scale(0.18);
+      opacity: var(--ripple-peak, 0.8);
+      transform: scale(0.1);
     }
     100% {
       opacity: 0;
-      transform: translate(-50%, -50%) scale(1);
+      transform: scale(1);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .click-ripple-ring {
+    .click-ripple-burst {
       display: none !important;
     }
   }

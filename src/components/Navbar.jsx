@@ -16,6 +16,7 @@ import { useTheme } from "../context/ThemeContext";
 import Container from "./ui/Container";
 import Button from "./ui/Button";
 import { STUDIO_EASE } from "../lib/motion";
+import { CONTACT_EMAIL, copyEmailWithToast } from "../lib/email";
 
 const NAV_LINKS = [
   { name: "Home", path: "/" },
@@ -40,9 +41,10 @@ const SOCIAL_LINKS = [
   },
   {
     label: "Email",
-    href: "mailto:ayush.baware.dev@gmail.com",
+    href: `mailto:${CONTACT_EMAIL}`,
     icon: FiMail,
     external: false,
+    isEmail: true,
   },
 ];
 
@@ -361,7 +363,10 @@ export default function Navbar() {
                                     rel: "noopener noreferrer",
                                   }
                                 : {})}
-                              onClick={() => setMenuOpen(false)}
+                              onClick={() => {
+                                if (item.isEmail) copyEmailWithToast();
+                                setMenuOpen(false);
+                              }}
                               className="inline-flex min-h-[44px] items-center gap-2 px-1 text-sm font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]"
                             >
                               <Icon size={17} aria-hidden="true" />

@@ -1,5 +1,6 @@
 import { FiGithub, FiLinkedin, FiMail } from "react-icons/fi";
 import Container from "./ui/Container";
+import { CONTACT_EMAIL, copyEmailWithToast } from "../lib/email";
 
 const LINKS = [
   {
@@ -16,9 +17,10 @@ const LINKS = [
   },
   {
     label: "Email",
-    href: "mailto:ayush.baware.dev@gmail.com",
+    href: `mailto:${CONTACT_EMAIL}`,
     icon: FiMail,
     external: false,
+    isEmail: true,
   },
 ];
 
@@ -31,13 +33,13 @@ export default function Footer() {
             © {new Date().getFullYear()}{" "}
             <span className="font-medium text-[var(--text)]">Ayush Baware</span>
           </p>
-          <p className="text-xs leading-relaxed text-[var(--text-subtle)]">
+          <p className="text-[11px] leading-snug text-[var(--text-subtle)]/75">
             3D model:{" "}
             <a
               href="https://sketchfab.com/3d-models/robot-playground-59fc99d8dcb146f3a6c16dbbcc4680da"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-[var(--border-strong)] underline-offset-2 transition-colors hover:text-[var(--text)]"
+              className="underline decoration-[var(--border)] underline-offset-2 transition-colors hover:text-[var(--text-muted)]"
             >
               Robot Playground
             </a>{" "}
@@ -46,7 +48,7 @@ export default function Footer() {
               href="https://sketchfab.com/Hadrien59"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-[var(--border-strong)] underline-offset-2 transition-colors hover:text-[var(--text)]"
+              className="underline decoration-[var(--border)] underline-offset-2 transition-colors hover:text-[var(--text-muted)]"
             >
               Hadrien59
             </a>{" "}
@@ -56,7 +58,7 @@ export default function Footer() {
                 href="https://creativecommons.org/licenses/by/4.0/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline decoration-[var(--border-strong)] underline-offset-2 transition-colors hover:text-[var(--text)]"
+                className="underline decoration-[var(--border)] underline-offset-2 transition-colors hover:text-[var(--text-muted)]"
               >
                 CC-BY-4.0
               </a>
@@ -72,6 +74,7 @@ export default function Footer() {
               <a
                 key={item.label}
                 href={item.href}
+                onClick={item.isEmail ? copyEmailWithToast : undefined}
                 {...(item.external
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}

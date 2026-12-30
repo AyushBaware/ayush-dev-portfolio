@@ -8,7 +8,9 @@ import Button from "../components/ui/Button";
 import RecaptchaWidget from "../components/RecaptchaWidget";
 import { useTheme } from "../context/ThemeContext";
 
-const EMAIL = "ayush.baware.dev@gmail.com";
+import { CONTACT_EMAIL, copyEmailWithToast } from "../lib/email";
+
+const EMAIL = CONTACT_EMAIL;
 const COOLDOWN_MS = 60_000;
 const COOLDOWN_STORAGE_KEY = "contact_last_sent_at";
 const MAX_NAME_LENGTH = 100;
@@ -154,6 +156,7 @@ export default function Contact() {
               <div className="mt-2 flex flex-wrap items-center gap-2.5">
                 <a
                   href={`mailto:${EMAIL}`}
+                  onClick={copyEmailWithToast}
                   className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[var(--text)] transition-colors hover:text-[var(--accent)] sm:text-base"
                 >
                   <FiMail size={17} aria-hidden="true" className="text-[var(--accent)]" />

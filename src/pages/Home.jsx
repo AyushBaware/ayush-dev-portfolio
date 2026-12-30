@@ -14,6 +14,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import { useStudio } from "../context/StudioContext";
 import { featuredProjects } from "../data/Projects";
+import { CONTACT_EMAIL, copyEmailWithToast } from "../lib/email";
 
 const HERO_FACTS = [
   { value: "9.35/10", label: "CGPA (first year)" },
@@ -347,10 +348,7 @@ export default function Home() {
 
           <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {WORK_STEPS.map((item) => (
-              <div
-                key={item.title}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"
-              >
+              <Card key={item.title} className="p-5">
                 <span className="font-mono text-xs font-medium text-[var(--accent)]">
                   {item.step}
                 </span>
@@ -360,7 +358,7 @@ export default function Home() {
                 <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
                   {item.detail}
                 </p>
-              </div>
+              </Card>
             ))}
           </div>
         </Container>
@@ -369,7 +367,7 @@ export default function Home() {
       {/* ── Contact Call to Action ── */}
       <section className="pointer-events-auto border-t border-[var(--border)] bg-[var(--bg)]/95 py-16 sm:py-20">
         <Container>
-          <Card interactive={false} className="p-8 sm:p-10">
+          <Card className="p-8 sm:p-10">
             <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
               <div className="max-w-xl">
                 <h2 className="font-heading text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-3xl">
@@ -387,7 +385,8 @@ export default function Home() {
                   <FiArrowRight size={16} aria-hidden="true" />
                 </Button>
                 <Button
-                  href="mailto:ayush.baware.dev@gmail.com"
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  onClick={copyEmailWithToast}
                   variant="secondary"
                   size="md"
                 >

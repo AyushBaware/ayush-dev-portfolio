@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-const MAX_RIPPLES = 3;
+const MAX_BURSTS = 3;
 const DRAG_THRESHOLD_PX = 8;
 const NON_TEXT_INPUT_TYPES = new Set([
   "button",
@@ -33,32 +33,35 @@ function isTextField(target) {
 }
 
 export default function ClickRipple() {
-  const ringRefs = useRef([]);
+  const burstRefs = useRef([]);
 
   useEffect(() => {
     const reducedMql = window.matchMedia("(prefers-reduced-motion: reduce)");
     let pending = null;
     let nextSlot = 0;
 
+    const bursts = burstRefs.current.filter(Boolean);
     const handleAnimationEnd = (event) => {
-      event.currentTarget.classList.remove("is-active");
+      // Only deactivate once the outermost staggered ring completes
+      if (event.target.getAttribute("data-ring") === "3") {
+        event.currentTarget.classList.remove("is-active");
+      }
     };
 
-    const rings = ringRefs.current.filter(Boolean);
-    for (let i = 0; i < rings.length; i++) {
-      rings[i].addEventListener("animationend", handleAnimationEnd);
+    for (let i = 0; i < bursts.length; i++) {
+      bursts[i].addEventListener("animationend", handleAnimationEnd);
     }
 
     const triggerRipple = (x, y) => {
-      if (reducedMql.matches || rings.length === 0) return;
-      const ring = rings[nextSlot % rings.length];
-      nextSlot = (nextSlot + 1) % rings.length;
-      ring.classList.remove("is-active");
-      ring.style.left = `${x}px`;
-      ring.style.top = `${y}px`;
-      // Force synchronous style flush once per click to cleanly restart CSS animation
-      void ring.offsetWidth;
-      ring.classList.add("is-active");
+      if (reducedMql.matches || bursts.length === 0) return;
+      const burst = bursts[nextSlot % bursts.length];
+      nextSlot = (nextSlot + 1) % bursts.length;
+      burst.classList.remove("is-active");
+      burst.style.left = `${x}px`;
+      burst.style.top = `${y}px`;
+      // Force synchronous style flush once per click to cleanly restart CSS animations
+      void burst.offsetWidth;
+      burst.classList.add("is-active");
     };
 
     const onPointerDown = (e) => {
@@ -124,8 +127,8 @@ export default function ClickRipple() {
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("scroll", onScroll, { capture: true });
-      for (let i = 0; i < rings.length; i++) {
-        rings[i].removeEventListener("animationend", handleAnimationEnd);
+      for (let i = 0; i < bursts.length; i++) {
+        bursts[i].removeEventListener("animationend", handleAnimationEnd);
       }
     };
   }, []);
@@ -135,14 +138,18 @@ export default function ClickRipple() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[80] overflow-hidden"
     >
-      {Array.from({ length: MAX_RIPPLES }, (_, idx) => (
+      {Array.from({ length: MAX_BURSTS }, (_, idx) => (
         <span
           key={idx}
           ref={(el) => {
-            ringRefs.current[idx] = el;
+            burstRefs.current[idx] = el;
           }}
-          className="click-ripple-ring"
-        />
+          className="click-ripple-burst"
+        >
+          <span className="click-ripple-ring click-ripple-ring-1" data-ring="1" />
+          <span className="click-ripple-ring click-ripple-ring-2" data-ring="2" />
+          <span className="click-ripple-ring click-ripple-ring-3" data-ring="3" />
+        </span>
       ))}
     </div>
   );

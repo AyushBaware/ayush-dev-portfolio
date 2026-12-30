@@ -151,14 +151,22 @@ function computeFraming(path, viewport) {
     if (route === "notfound") {
       return { pos: [0, -1.8, -1.1], scale: 0.95, rotY: -0.2, opacity: 0.86 };
     }
-    // Home tablet (640–1023px): always fully below the glass panel
-    if (height < 780) {
-      return { pos: [0, -2.62, -1.6], scale: 0.56, rotY: -0.18, opacity: 1 };
-    }
-    if (height < 920) {
-      return { pos: [0, -2.35, -1.1], scale: 0.78, rotY: -0.18, opacity: 1 };
-    }
-    return { pos: [0, -2.02, -0.8], scale: 0.88, rotY: -0.2, opacity: 1 };
+    // Home tablet (640–1023px): exact measured model bounds (top +2.15*s, bottom -0.22*s)
+    // keep the entire robot + antenna + floor disc cleanly below the centered glass panel.
+    const z = -0.75;
+    const d = (5 - z) / 5;
+    const vW = viewport.width * d;
+    const vH = viewport.height * d;
+    const extraWrap = width < 720 ? 18 : 0;
+    const panelBottomPx = (height <= 720 ? 458 : 518) + extraWrap;
+    const topEdgeFrac = (panelBottomPx + 14) / height;
+    const availFrac = Math.max(0.26, 0.98 - topEdgeFrac);
+    const maxScaleH = (availFrac * vH) / 2.37;
+    const maxScaleW = (vW * 0.9) / 3.04;
+    const scale = THREE.MathUtils.clamp(Math.min(maxScaleH, maxScaleW), 0.58, 1.08);
+    const topWorldY = (0.5 - topEdgeFrac) * vH;
+    const y = topWorldY - 2.15 * scale;
+    return { pos: [0, y, z], scale, rotY: -0.18, opacity: 1 };
   }
 
   // Desktop (1024px+): robot visible on ALL routes — hero on Home, free space / dimmed on sub-pages
