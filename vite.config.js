@@ -13,19 +13,50 @@ export default defineConfig({
     // Split large bundles for better caching & faster initial load
     rollupOptions: {
       output: {
-        manualChunks: {
-          // React core — rarely changes, long-lived cache
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-
-          // Three.js ecosystem is large — isolate it so a UI-only change
-          // doesn't bust the 3D bundle cache
-          'vendor-three': ['three', '@react-three/fiber', '@react-three/drei'],
-
-          // Animation & UI utilities
-          'vendor-ui': ['framer-motion', 'react-icons', 'react-hot-toast'],
-
-          // Email
-          'vendor-email': ['@emailjs/browser'],
+        manualChunks(id) {
+          if (id.includes('preload-helper')) {
+            return 'vendor-react'
+          }
+          if (!id.includes('node_modules')) return undefined
+          if (
+            id.includes('/node_modules/three/') ||
+            id.includes('\\node_modules\\three\\') ||
+            id.includes('/node_modules/three-') ||
+            id.includes('\\node_modules\\three-') ||
+            id.includes('/node_modules/@react-three/') ||
+            id.includes('\\node_modules\\@react-three\\')
+          ) {
+            return 'vendor-three'
+          }
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('\\node_modules\\react\\') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('\\node_modules\\react-dom\\') ||
+            id.includes('/node_modules/react-router') ||
+            id.includes('\\node_modules\\react-router') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('\\node_modules\\scheduler\\')
+          ) {
+            return 'vendor-react'
+          }
+          if (
+            id.includes('/node_modules/framer-motion/') ||
+            id.includes('\\node_modules\\framer-motion\\') ||
+            id.includes('/node_modules/react-icons/') ||
+            id.includes('\\node_modules\\react-icons\\') ||
+            id.includes('/node_modules/react-hot-toast/') ||
+            id.includes('\\node_modules\\react-hot-toast\\')
+          ) {
+            return 'vendor-ui'
+          }
+          if (
+            id.includes('/node_modules/@emailjs/') ||
+            id.includes('\\node_modules\\@emailjs\\')
+          ) {
+            return 'vendor-email'
+          }
+          return undefined
         },
       },
     },

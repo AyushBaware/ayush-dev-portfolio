@@ -14,16 +14,93 @@ import { useGraph, useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils'
 
-export default function Robot({ targetOpacity = 1, ...props }) {
+const CALM_HOLO_DARK = new THREE.Color('#4d6c8a')
+const CALM_HOLO_LIGHT = new THREE.Color('#5f7c99')
+const CALM_HOLO_EMISSIVE_DARK = new THREE.Color('#1d354c')
+const CALM_HOLO_EMISSIVE_LIGHT = new THREE.Color('#304c68')
+const ROBOT_CYAN_DARK = new THREE.Color('#22d3ee')
+const ROBOT_CYAN_LIGHT = new THREE.Color('#0e7490')
+
+function applyStudioTone(entries, isDark) {
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]
+    const m = entry.clone
+    if (entry.key === 'holo1') {
+      // Calm loud magenta/purple holograms into cool slate-teal studio accents.
+      if (m.color && entry.baseColor) {
+        m.color.copy(entry.baseColor).lerp(isDark ? CALM_HOLO_DARK : CALM_HOLO_LIGHT, 0.72)
+      }
+      if (m.emissive && entry.baseEmissive) {
+        m.emissive
+          .copy(entry.baseEmissive)
+          .lerp(isDark ? CALM_HOLO_EMISSIVE_DARK : CALM_HOLO_EMISSIVE_LIGHT, 0.8)
+      }
+      if (typeof m.emissiveIntensity === 'number') {
+        m.emissiveIntensity = isDark ? 0.34 : 0.2
+      }
+      if (typeof m.roughness === 'number') {
+        m.roughness = Math.max(entry.baseRoughness ?? 0.45, 0.5)
+      }
+    } else if (entry.key === 'material') {
+      // Preserve the robot's cyan identity while calming glare in both themes.
+      if (m.color && entry.baseColor) {
+        m.color.copy(entry.baseColor).lerp(isDark ? ROBOT_CYAN_DARK : ROBOT_CYAN_LIGHT, isDark ? 0.16 : 0.34)
+        if (!isDark) {
+          m.color.multiplyScalar(0.92)
+        }
+      }
+      if (m.emissive && entry.baseEmissive) {
+        m.emissive.copy(entry.baseEmissive).lerp(isDark ? ROBOT_CYAN_DARK : ROBOT_CYAN_LIGHT, 0.35)
+      }
+      if (typeof m.emissiveIntensity === 'number') {
+        m.emissiveIntensity = isDark ? 0.48 : 0.22
+      }
+      if (typeof m.roughness === 'number') {
+        m.roughness = isDark
+          ? Math.max(entry.baseRoughness ?? 0.35, 0.38)
+          : Math.max(entry.baseRoughness ?? 0.35, 0.44)
+      }
+    }
+    m.needsUpdate = true
+  }
+}
+
+export default function Robot({
+  targetOpacity = 1,
+  getOpacity = null,
+  isDark = true,
+  lookAtCta = false,
+  isHome = false,
+  reducedMotion = false,
+  ...props
+}) {
   const group = React.useRef()
   const { scene } = useGLTF('/models/robot_playground-transformed.glb', '/draco/')
   const clone = React.useMemo(() => SkeletonUtils.clone(scene), [scene])
   const { nodes, materials } = useGraph(clone)
 
   const targetOpacityRef = React.useRef(targetOpacity)
+  const getOpacityRef = React.useRef(getOpacity)
+  const isDarkRef = React.useRef(isDark)
+  const lookAtCtaRef = React.useRef(lookAtCta)
+  const isHomeRef = React.useRef(isHome)
+  const reducedMotionRef = React.useRef(reducedMotion)
+
   React.useEffect(() => {
     targetOpacityRef.current = targetOpacity
   }, [targetOpacity])
+  React.useEffect(() => {
+    getOpacityRef.current = getOpacity
+  }, [getOpacity])
+  React.useEffect(() => {
+    lookAtCtaRef.current = lookAtCta
+  }, [lookAtCta])
+  React.useEffect(() => {
+    isHomeRef.current = isHome
+  }, [isHome])
+  React.useEffect(() => {
+    reducedMotionRef.current = reducedMotion
+  }, [reducedMotion])
 
   const opacityRef = React.useRef(targetOpacity)
 
@@ -48,19 +125,39 @@ export default function Robot({ targetOpacity = 1, ...props }) {
     if (materials.holo1) {
       const m = materials.holo1.clone()
       m.transparent = true
-      entries.push({ original: materials.holo1, clone: m, baseOpacity: materials.holo1.opacity ?? 1 })
+      entries.push({
+        key: 'holo1',
+        original: materials.holo1,
+        clone: m,
+        baseOpacity: materials.holo1.opacity ?? 1,
+        baseColor: materials.holo1.color ? materials.holo1.color.clone() : null,
+        baseEmissive: materials.holo1.emissive ? materials.holo1.emissive.clone() : null,
+        baseRoughness: materials.holo1.roughness,
+      })
     }
     if (materials.material) {
       const m = materials.material.clone()
       m.transparent = true
-      entries.push({ original: materials.material, clone: m, baseOpacity: materials.material.opacity ?? 1 })
+      entries.push({
+        key: 'material',
+        original: materials.material,
+        clone: m,
+        baseOpacity: materials.material.opacity ?? 1,
+        baseColor: materials.material.color ? materials.material.color.clone() : null,
+        baseEmissive: materials.material.emissive ? materials.material.emissive.clone() : null,
+        baseRoughness: materials.material.roughness,
+      })
     }
+
+    applyStudioTone(entries, isDarkRef.current)
 
     group.current.traverse((obj) => {
       if (!obj.isMesh || !obj.material) return
       const match = entries.find((e) => e.original === obj.material || e.clone === obj.material)
       if (match) {
         obj.material = match.clone
+        obj.castShadow = match.key === 'material'
+        obj.receiveShadow = true
       }
     })
     clonedMatsRef.current = entries
@@ -71,36 +168,66 @@ export default function Robot({ targetOpacity = 1, ...props }) {
     }
   }, [materials])
 
-  // MOUSE FOLLOW + SMOOTH OPACITY LOGIC (separate from Scene.jsx groupRef)
+  React.useEffect(() => {
+    isDarkRef.current = isDark
+    if (clonedMatsRef.current.length > 0) {
+      applyStudioTone(clonedMatsRef.current, isDark)
+    }
+  }, [isDark])
+
+  // MOUSE FOLLOW + CTA LOOK-AT + SMOOTH OPACITY (separate from Scene.jsx groupRef)
   useFrame((state, delta) => {
     if (!group.current) return
+
+    const entries = clonedMatsRef.current
+    const syncedOpacity = getOpacityRef.current ? getOpacityRef.current() : null
+
+    if (reducedMotionRef.current) {
+      opacityRef.current = syncedOpacity !== null ? syncedOpacity : targetOpacityRef.current
+      const dim = opacityRef.current
+      for (let i = 0; i < entries.length; i++) {
+        entries[i].clone.opacity = entries[i].baseOpacity * dim
+        entries[i].clone.depthWrite = dim > 0.65
+      }
+      group.current.rotation.y = 0
+      group.current.rotation.x = 0
+      group.current.position.y = 0
+      return
+    }
 
     const dt = Math.min(delta, 0.1)
     const damp = 1 - Math.exp(-5.0 * dt)
 
-    // Smooth opacity dimming across routes
-    opacityRef.current = THREE.MathUtils.lerp(
-      opacityRef.current,
-      targetOpacityRef.current,
-      damp
-    )
+    // Sync opacity to Scene.jsx flight curve when provided; otherwise damp locally.
+    if (syncedOpacity !== null) {
+      opacityRef.current = syncedOpacity
+    } else {
+      opacityRef.current = THREE.MathUtils.lerp(
+        opacityRef.current,
+        targetOpacityRef.current,
+        damp
+      )
+    }
     const currentDim = opacityRef.current
-    const entries = clonedMatsRef.current
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i]
       entry.clone.opacity = entry.baseOpacity * currentDim
       entry.clone.depthWrite = currentDim > 0.65
     }
 
-    // TARGETS: Rotation based on pointer
-    const targetY = (state.pointer.x * Math.PI) / 5
-    const targetX = -(state.pointer.y * Math.PI) / 8
+    // Turn noticeably toward the left-side "View projects" button on hover/focus
+    let targetY = (state.pointer.x * Math.PI) / 5
+    let targetX = -(state.pointer.y * Math.PI) / 8
+    if (isHomeRef.current && lookAtCtaRef.current) {
+      targetY = -0.58
+      targetX = 0.08
+    }
 
     group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, targetY, damp)
     group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetX, damp)
 
-    // Subtle breathing/floating effect
-    group.current.position.y = Math.sin(state.clock.elapsedTime) * 0.1
+    // Subtle breathing float (kept gentle so Scene.jsx flight & settle stay cohesive)
+    group.current.position.y = Math.sin(state.clock.elapsedTime * 0.9) * 0.05
   })
 
   return (

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  FiArrowUpRight,
   FiBox,
   FiCode,
   FiCpu,
@@ -118,9 +119,14 @@ export default function Skills() {
                             <Link
                               to={`/projects#${direct.id}`}
                               title={`See ${direct.title}`}
-                              className="inline-flex items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-solid)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-solid)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                             >
-                              {item}
+                              <span>{item}</span>
+                              <FiArrowUpRight
+                                size={12}
+                                aria-hidden="true"
+                                className="text-[var(--accent)]"
+                              />
                             </Link>
                           </li>
                         );
@@ -128,7 +134,7 @@ export default function Skills() {
                       return (
                         <li
                           key={item}
-                          className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface-solid)]/80 px-3 py-1.5 font-mono text-xs font-medium text-[var(--text-muted)]"
+                          className="inline-flex items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-solid)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--text)]"
                         >
                           {item}
                         </li>

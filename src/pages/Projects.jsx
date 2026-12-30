@@ -7,6 +7,7 @@ import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
 import ProjectSheet from "../components/ProjectSheet";
 import NotFound from "./NotFound";
+import { useStudio } from "../context/StudioContext";
 import {
   buildingProjects,
   featuredProjects,
@@ -82,6 +83,7 @@ function MobileProjectCard({ project }) {
   return (
     <Link
       to={`/projects/${project.id}`}
+      data-accent-color={project.accentColor}
       className="glass-panel flex items-start gap-3.5 rounded-xl p-3.5 transition-colors hover:border-[var(--border-hover)]"
     >
       <div className="w-[104px] shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]">
@@ -141,10 +143,70 @@ export default function Projects() {
   const location = useLocation();
   const navigate = useNavigate();
   const isPhone = useIsPhone();
+  const { setProjectAccent, projectScrollRef } = useStudio();
 
   const selectedProject = slug
     ? projects.find((p) => p.id === slug) || null
     : null;
+
+  // Drive gentle camera parallax & accent light shifts from scroll without re-rendering
+  useEffect(() => {
+    let rafId = null;
+    const updateScroll = () => {
+      rafId = null;
+      const maxScroll =
+        document.documentElement.scrollHeight - window.innerHeight;
+      projectScrollRef.current =
+        maxScroll > 0 ? Math.min(Math.max(window.scrollY / maxScroll, 0), 1) : 0;
+    };
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateScroll);
+    };
+    updateScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+
+    let activeAccent = null;
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              let best = null;
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                if (!best || entry.intersectionRatio > best.intersectionRatio) {
+                  best = entry;
+                }
+              }
+              const nextAccent = best?.target?.getAttribute("data-accent-color") || null;
+              if (nextAccent && nextAccent !== activeAccent) {
+                activeAccent = nextAccent;
+                setProjectAccent(nextAccent);
+              }
+            },
+            {
+              rootMargin: "-25% 0px -35% 0px",
+              threshold: [0.15, 0.4, 0.65],
+            }
+          )
+        : null;
+
+    if (observer) {
+      document
+        .querySelectorAll("[data-accent-color]")
+        .forEach((node) => observer.observe(node));
+    }
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (observer) observer.disconnect();
+      projectScrollRef.current = 0;
+      setProjectAccent(null);
+    };
+  }, [isPhone, projectScrollRef, setProjectAccent]);
 
   // Scroll to anchored project (#id or desktop/tablet direct /projects/:slug)
   useEffect(() => {
@@ -212,7 +274,12 @@ export default function Projects() {
       <div className="mt-10 hidden sm:block">
         <div className="space-y-8">
           {featuredProjects.map((project, index) => (
-            <div key={project.id} id={project.id} className="relative scroll-mt-24">
+            <div
+              key={project.id}
+              id={project.id}
+              data-accent-color={project.accentColor}
+              className="relative scroll-mt-24"
+            >
               <div
                 aria-hidden="true"
                 className="ambient-glass-glow pointer-events-none absolute -inset-3 rounded-2xl blur-2xl"
@@ -310,6 +377,7 @@ export default function Projects() {
               <article
                 key={project.id}
                 id={project.id}
+                data-accent-color={project.accentColor}
                 className="glass-panel flex scroll-mt-24 flex-col rounded-xl p-6"
               >
                 <ProjectMedia project={project} />
@@ -367,6 +435,7 @@ export default function Projects() {
               <article
                 key={project.id}
                 id={project.id}
+                data-accent-color={project.accentColor}
                 className="glass-panel grid scroll-mt-24 items-center gap-7 rounded-xl p-6 md:grid-cols-12 md:gap-8 lg:p-8"
               >
                 <div className="md:col-span-5">

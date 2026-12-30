@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useRef } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
   FiArrowRight,
@@ -14,7 +14,6 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import { useStudio } from "../context/StudioContext";
 import { featuredProjects } from "../data/Projects";
-import { REVEAL_ITEM, REVEAL_VIEWPORT, STUDIO_EASE } from "../lib/motion";
 
 const HERO_FACTS = [
   { value: "9.35/10", label: "CGPA (first year)" },
@@ -44,8 +43,6 @@ const WORK_STEPS = [
     detail: "Ship working builds with clean security headers, sensible limits, and clear docs.",
   },
 ];
-
-let hasPlayedHeroIntro = false;
 
 function ProjectCover({ project }) {
   if (!project.image) {
@@ -89,13 +86,6 @@ export default function Home() {
   const panelRef = useRef(null);
   const highlightRef = useRef(null);
 
-  const [shouldFadeHero] = useState(
-    () => !prefersReduced && !hasPlayedHeroIntro
-  );
-  useEffect(() => {
-    hasPlayedHeroIntro = true;
-  }, []);
-
   const handlePanelMouseMove = (e) => {
     if (prefersReduced || !panelRef.current || !highlightRef.current) return;
     if (
@@ -129,13 +119,10 @@ export default function Home() {
                 className="ambient-glass-glow pointer-events-none absolute -inset-6 hidden rounded-[2rem] blur-2xl sm:block"
               />
 
-              <motion.div
+              <div
                 ref={panelRef}
                 onMouseMove={handlePanelMouseMove}
                 onMouseLeave={handlePanelMouseLeave}
-                initial={shouldFadeHero ? { opacity: 0, y: 12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.48, ease: STUDIO_EASE }}
                 className="hero-glass-surface pointer-events-auto relative flex flex-col items-center overflow-hidden text-center sm:p-7 lg:items-start lg:p-7 lg:text-left xl:p-10 [@media(max-height:720px)]:sm:p-5"
               >
                 {/* Faint cursor-following highlight (640px+ fine pointer, off for reduced motion) */}
@@ -250,7 +237,7 @@ export default function Home() {
                     Open to software engineering internships and entry-level roles
                   </p>
                 </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* Right column: open studio space for the 3D robot on desktop */}
@@ -281,16 +268,8 @@ export default function Home() {
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {featuredProjects.map((project, index) => (
-              <motion.div
-                key={project.id}
-                variants={REVEAL_ITEM}
-                initial="hidden"
-                whileInView="visible"
-                viewport={REVEAL_VIEWPORT}
-                transition={{ delay: index * 0.06 }}
-                className="flex"
-              >
+            {featuredProjects.map((project) => (
+              <div key={project.id} className="flex">
                 <Card className="flex w-full flex-col">
                   <ProjectCover project={project} />
                   <div className="flex flex-1 flex-col p-6">
@@ -348,7 +327,7 @@ export default function Home() {
                     </div>
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             ))}
           </div>
         </Container>

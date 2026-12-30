@@ -1,18 +1,18 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 
 const StudioContext = createContext({
   lookAtCta: false,
   setLookAtCta: () => {},
   projectAccent: null,
   setProjectAccent: () => {},
-  projectScrollProgress: 0,
-  setProjectScrollProgress: () => {},
+  projectScrollRef: { current: 0 },
 });
 
 export function StudioProvider({ children }) {
   const [lookAtCta, setLookAtCta] = useState(false);
   const [projectAccent, setProjectAccent] = useState(null);
-  const [projectScrollProgress, setProjectScrollProgress] = useState(0);
+  // Mutable ref avoids re-rendering the entire layout on every scroll pixel.
+  const projectScrollRef = useRef(0);
 
   return (
     <StudioContext.Provider
@@ -21,8 +21,7 @@ export function StudioProvider({ children }) {
         setLookAtCta,
         projectAccent,
         setProjectAccent,
-        projectScrollProgress,
-        setProjectScrollProgress,
+        projectScrollRef,
       }}
     >
       {children}

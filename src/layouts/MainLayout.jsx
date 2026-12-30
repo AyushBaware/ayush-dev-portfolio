@@ -1,13 +1,13 @@
-import { Outlet, useLocation } from "react-router-dom";
-import { Suspense, useState, useEffect } from "react";
-import { Canvas } from "@react-three/fiber";
-import { useProgress } from "@react-three/drei";
+import { useLocation, useOutlet } from "react-router-dom";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import Scene from "../components/3d/Scene";
 import Loader from "../components/Loader";
+import { useTheme } from "../context/ThemeContext";
 import { PAGE_TRANSITION } from "../lib/motion";
+
+const CanvasStage = lazy(() => import("../components/3d/CanvasStage"));
 
 // Loader stays up at least this long so it never flashes on fast/cached loads
 const MIN_LOADER_TIME = 1800;
@@ -18,12 +18,22 @@ const STALL_TIMEOUT = 3000;
 
 export default function MainLayout() {
   const location = useLocation();
-  const { progress } = useProgress();
+  const outlet = useOutlet();
+  const { theme } = useTheme();
+  const [sceneProgress, setSceneProgress] = useState(0);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [forceHide, setForceHide] = useState(false);
 
   const showLoader = !forceHide && !hasLoaded;
+
+  const handleSceneProgress = useCallback((value) => {
+    setSceneProgress((prev) => (value > prev ? value : prev));
+  }, []);
+
+  const handleCanvasFallback = useCallback(() => {
+    setForceHide(true);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinTimeElapsed(true), MIN_LOADER_TIME);
@@ -31,18 +41,18 @@ export default function MainLayout() {
   }, []);
 
   useEffect(() => {
-    if (progress === 100 && minTimeElapsed && !hasLoaded) {
+    if (sceneProgress === 100 && minTimeElapsed && !hasLoaded) {
       const doneTimer = setTimeout(() => setHasLoaded(true), 0);
       return () => clearTimeout(doneTimer);
     }
     return undefined;
-  }, [progress, minTimeElapsed, hasLoaded]);
+  }, [sceneProgress, minTimeElapsed, hasLoaded]);
 
   useEffect(() => {
-    if (progress === 100) return undefined;
+    if (sceneProgress === 100) return undefined;
     const stallTimer = setTimeout(() => setForceHide(true), STALL_TIMEOUT);
     return () => clearTimeout(stallTimer);
-  }, [progress]);
+  }, [sceneProgress]);
 
   useEffect(() => {
     const hardTimer = setTimeout(() => setForceHide(true), MAX_LOADER_TIME);
@@ -56,24 +66,39 @@ export default function MainLayout() {
     };
   }, [showLoader]);
 
+  const handleExitComplete = useCallback(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, []);
+
   const pageKey = location.pathname.startsWith("/projects")
     ? "/projects"
     : location.pathname;
+
+  const isDark = theme === "dark";
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen w-full overflow-x-clip bg-[var(--bg)] text-[var(--text)] transition-colors duration-200">
         <AnimatePresence>
-          {showLoader && <Loader progress={progress} />}
+          {showLoader && <Loader progress={sceneProgress} />}
         </AnimatePresence>
 
-        {/* Background 3D canvas (persistent across all routes, never remounted) */}
-        <div className="pointer-events-none fixed inset-0 z-0 h-screen w-full">
-          <Canvas shadows="soft" camera={{ position: [0, 0, 5], fov: 50 }}>
-            <Suspense fallback={null}>
-              <Scene />
-            </Suspense>
-          </Canvas>
+        {/* Background 3D canvas (lazy chunk, persistent across all routes, never remounted) */}
+        <div
+          className="pointer-events-none fixed inset-0 z-0 h-screen w-full"
+          style={{
+            background: isDark
+              ? "radial-gradient(circle at 74% 46%, rgba(34, 211, 238, 0.08), transparent 44%), radial-gradient(circle at 24% 58%, rgba(99, 102, 241, 0.06), transparent 48%), var(--bg)"
+              : "radial-gradient(circle at 74% 46%, rgba(14, 116, 144, 0.08), transparent 44%), radial-gradient(circle at 24% 58%, rgba(99, 102, 241, 0.05), transparent 48%), var(--bg)",
+          }}
+        >
+          <Suspense fallback={null}>
+            <CanvasStage
+              onProgress={handleSceneProgress}
+              onFallback={handleCanvasFallback}
+              introReady={!showLoader}
+            />
+          </Suspense>
         </div>
 
         {/* Soft vignette */}
@@ -88,16 +113,19 @@ export default function MainLayout() {
           <Navbar />
 
           <main className="flex-1">
-            <AnimatePresence mode="wait">
+            <AnimatePresence
+              mode="wait"
+              initial={false}
+              onExitComplete={handleExitComplete}
+            >
               <motion.div
                 key={pageKey}
                 initial={PAGE_TRANSITION.initial}
                 animate={PAGE_TRANSITION.animate}
                 exit={PAGE_TRANSITION.exit}
-                transition={PAGE_TRANSITION.transition}
                 className="w-full"
               >
-                <Outlet />
+                {outlet}
               </motion.div>
             </AnimatePresence>
           </main>
