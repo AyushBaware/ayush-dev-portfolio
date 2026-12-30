@@ -217,21 +217,21 @@ function computeFraming(path, viewport) {
     };
   }
 
-  // Home desktop: ~65–75% of viewport height from 1280px upwards, zero overlap or clipping
+  // Home desktop: full robot, floating shapes, and floor disc visible without clipping or panel overlap
   const z = -0.35;
   const depthRatio = (5 - z) / 5;
   const vW = viewport.width * depthRatio;
   const vH = viewport.height * depthRatio;
-  const maxScaleH = (vH * 0.7) / 2.12;
-  const maxScaleW = (vW * 0.45) / 2.34;
-  const scale = Math.max(1.08, Math.min(1.62, maxScaleH, maxScaleW));
+  const maxScaleH = (vH * 0.68) / 2.28;
+  const maxScaleW = (vW * 0.48) / 3.04;
+  const scale = Math.max(1.04, Math.min(1.52, maxScaleH, maxScaleW));
 
-  const visualHalfWidth = scale * 1.17;
-  const rightMargin = Math.max(0.22, vW * 0.03);
+  const visualHalfWidth = scale * 1.5;
+  const rightMargin = Math.max(0.28, vW * 0.035);
   const maxX = vW * 0.5 - visualHalfWidth - rightMargin;
   const preferredX = Math.max(visualHalfWidth + 0.08, vW * 0.255);
   const x = Math.min(preferredX, maxX);
-  const y = -scale * 1.07;
+  const y = -scale * 0.92;
 
   return { pos: [x, y, z], scale, rotY: -0.22, opacity: 1 };
 }
