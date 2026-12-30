@@ -5,11 +5,11 @@
     var root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
-      root.style.backgroundColor = '#030712';
-      root.style.color = '#f1f5f9';
+      root.style.backgroundColor = '#070b12';
+      root.style.color = '#eef2f7';
     } else {
       root.classList.remove('dark');
-      root.style.backgroundColor = '#f8fafc';
+      root.style.backgroundColor = '#e9edf2';
       root.style.color = '#0f172a';
     }
   } catch {

@@ -1,184 +1,189 @@
-import { motion } from "framer-motion";
+import { useState } from "react";
+import Container from "../components/ui/Container";
 
-const containerVariants = {
-  hidden: { opacity: 0, scale: 0.95, y: 20 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    y: 0,
-    transition: {
-      duration: 0.8,
-      staggerChildren: 0.15,
-      ease: [0.16, 1, 0.3, 1],
-    },
-  },
-};
+export default function About({ photo = "/ayush-profile.jpeg", javaUrl, awsUrl }) {
+  const [failed, setFailed] = useState(false);
 
-const itemVariants = {
-  hidden: { opacity: 0, x: -10 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.5 } },
-};
-
-const TECH_STACK = [
-  "React",
-  "Node.js",
-  "Three.js",
-  "MongoDB",
-  "Tailwind",
-  "Express",
-];
-
-const About = () => {
   return (
-    <section className="pointer-events-auto mx-auto flex min-h-[85vh] max-w-6xl flex-col justify-center px-6 py-20">
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-        viewport={{ once: true }}
-        className="relative overflow-hidden rounded-[2rem] border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 p-8 backdrop-blur-xl shadow-2xl md:p-16 transition-colors duration-500"
-      >
-        {/* Decorative blobs */}
-        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-cyan-500/10 blur-[80px]" />
-        <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-purple-500/10 blur-[60px]" />
-
-        {/* Header */}
-        <motion.div
-          variants={itemVariants}
-          className="relative z-10 flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left"
-        >
-          <div className="relative shrink-0">
-            <div className="absolute -inset-1 rounded-full bg-gradient-to-br from-cyan-500 via-blue-500 to-purple-600 opacity-70 blur-md" />
-            <img
-              src="/ayush-profile.jpeg"
-              alt="Ayush Baware"
-              className="relative h-28 w-28 rounded-full border-2 border-white/50 dark:border-white/10 object-cover shadow-xl md:h-32 md:w-32"
-            />
-          </div>
-
-          <div>
-            <h2 className="text-sm font-bold tracking-[0.3em] text-cyan-500 dark:text-cyan-400 uppercase">
-              Discovery
-            </h2>
-            <h3 className="mt-2 text-5xl font-black text-slate-900 dark:text-white md:text-7xl">
-              About{" "}
-              <span className="text-slate-400 dark:text-slate-500">Me.</span>
-            </h3>
-          </div>
-        </motion.div>
-
-        <div className="mt-12 grid gap-12 md:grid-cols-2 relative z-10">
-          {/* Left column — bio */}
-          <motion.div variants={itemVariants} className="space-y-6">
-            <p className="text-xl leading-relaxed text-slate-700 dark:text-slate-300">
-              I am an{" "}
-              <span className="font-bold text-slate-900 dark:text-white underline decoration-cyan-500/50">
-                MCA student
-              </span>{" "}
-              passionate about bridging backend logic with immersive 3D visuals.
+    <Container as="div" className="pointer-events-auto ay-about">
+      <div className="ay-about-intro-wrap">
+        <div
+          aria-hidden="true"
+          className="ambient-glass-glow pointer-events-none absolute -inset-4 rounded-3xl blur-2xl"
+        />
+        <section className="ay-about-intro glass-panel relative z-10">
+          <div className="ay-about-copy">
+            <h1>
+              About me<span>.</span>
+            </h1>
+            <p className="ay-about-lead">
+              I like finding the small tasks people repeat and building tools that
+              make them easier.
             </p>
-            <p className="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-              My expertise spans the full{" "}
-              <span className="text-slate-900 dark:text-white font-medium">
-                MERN Stack
-              </span>
-              . I believe great websites should be <em>experiences</em> — not
-              just pages. That belief shows up in{" "}
-              <span className="text-cyan-600 dark:text-cyan-400 font-medium">
-                every project I ship
-              </span>{" "}
-              — from AI-driven tools to interactive 3D interfaces, each one
-              built end-to-end and taken seriously enough to deploy.
+            <p>
+              I studied IT in Nagpur before moving to Mumbai for my MCA. While
+              practising coding problems, I built LeetFlow so I could save an
+              accepted LeetCode solution to GitHub in one click.
             </p>
-
-            {/* Availability badge */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/10 px-4 py-1.5 text-sm font-medium text-green-600 dark:text-green-400">
-              <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
-              Open to internships & collaborations
+            <p>
+              Building DocuMind taught me how much work happens before AI can
+              summarise a document. A scanned page needs text recognition, while a
+              long PDF needs to be split into sections that still make sense on
+              their own.
+            </p>
+          </div>
+          <div className="ay-about-art">
+            <svg aria-hidden="true" viewBox="0 0 420 366" fill="none">
+              <g stroke="var(--ring-cyan)">
+                <circle cx="210" cy="183" r="126" strokeDasharray="2 6" />
+                <circle cx="210" cy="183" r="146" strokeOpacity="0.4" />
+                <ellipse
+                  cx="210"
+                  cy="183"
+                  rx="190"
+                  ry="58"
+                  transform="rotate(-26 210 183)"
+                />
+                <ellipse
+                  cx="210"
+                  cy="183"
+                  rx="177"
+                  ry="74"
+                  stroke="var(--ring-violet)"
+                  transform="rotate(34 210 183)"
+                />
+              </g>
+              <g fill="var(--accent)">
+                <circle cx="80" cy="117" r="5" />
+                <circle cx="359" cy="111" r="3" />
+                <circle cx="121" cy="271" r="3" />
+                <path d="M321 55l2 9 9 2-9 2-2 9-2-9-9-2 9-2zM55 200l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />
+              </g>
+              <circle cx="310" cy="289" r="6" fill="var(--ring-violet)" />
+            </svg>
+            <div className="ay-about-face">
+              {photo && !failed ? (
+                <img
+                  src={photo}
+                  alt="Ayush Baware"
+                  onError={() => setFailed(true)}
+                />
+              ) : (
+                <span aria-hidden="true">AB</span>
+              )}
             </div>
-          </motion.div>
+          </div>
+        </section>
+      </div>
 
-          {/* Right column — links, stack, resume */}
-          <motion.div
-            variants={itemVariants}
-            className="flex flex-col justify-center space-y-8 border-l border-black/10 dark:border-white/10 pl-0 md:pl-12"
-          >
-            {/* Core philosophy */}
-            <div>
-              <h4 className="text-slate-900 dark:text-white font-bold mb-2">
-                Core Philosophy
-              </h4>
-              <p className="text-slate-500 dark:text-slate-400 italic">
-                "Write code that is as beautiful to read as it is to
-                experience."
-              </p>
-            </div>
-
-            {/* Tech stack badges */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-3">
-                Primary Stack
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                {TECH_STACK.map((tech) => (
-                  <span
-                    key={tech}
-                    className="rounded-full border border-black/5 dark:border-white/10 bg-black/5 dark:bg-white/5 px-4 py-1 text-xs font-bold text-slate-600 dark:text-slate-300"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* --- PROFESSIONAL PREVIEW LINK --- */}
-            <motion.a
-              href="/Ayush_Baware_Resume.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              whileHover={{
-                scale: 1.05,
-                backgroundColor: "#06b6d4",
-                color: "#fff",
-              }}
-              whileTap={{ scale: 0.95 }}
-              className="w-fit inline-flex justify-center items-center rounded-xl bg-slate-900 dark:bg-white px-8 py-3 font-bold text-white dark:text-black transition-all cursor-pointer"
+      <div className="ay-about-grid">
+        <section>
+          <h2 className="ay-about-section-heading">
+            <svg
+              aria-hidden="true"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+              strokeLinecap="round"
             >
-              View Resume
-            </motion.a>
-          </motion.div>
-        </div>
-
-        {/* Education */}
-        <motion.div
-          variants={itemVariants}
-          className="relative z-10 mt-12 border-t border-black/10 dark:border-white/10 pt-10"
-        >
-          <h4 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-4">
+              <path d="M2 9l10-5 10 5-10 5z M6 11v6q6 5 12 0v-6 M22 9v7" />
+            </svg>
             Education
-          </h4>
-          <p className="text-lg font-bold text-slate-900 dark:text-white">
-            Master of Computer Applications (MCA)
-          </p>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Vivekanand Education Society's Institute of Technology, Mumbai
-          </p>
+          </h2>
+          <article className="ay-about-study">
+            <small>2025 – 2027</small>
+            <h3>Master of Computer Applications</h3>
+            <p>
+              Vivekanand Education Society&apos;s Institute of Technology, Mumbai
+            </p>
+          </article>
+          <article className="ay-about-study">
+            <small>2022 – 2025</small>
+            <h3>B.Sc. in Information Technology</h3>
+            <p>Shri Mathuradas Mohota College of Science, Nagpur</p>
+          </article>
+        </section>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <span className="rounded-full border border-black/5 dark:border-white/10 bg-black/5 dark:bg-white/5 px-4 py-1 text-xs font-bold text-slate-600 dark:text-slate-300">
-              Sem 1 SGPA: 9.17
+        <section>
+          <h2 className="ay-about-section-heading">
+            <svg
+              aria-hidden="true"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            >
+              <path d="M19 9a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M9 9l2 2 4-4 M8 15l-1 7 5-3 5 3-1-7" />
+            </svg>
+            Certifications
+          </h2>
+          <article className="ay-about-cert">
+            <span className="ay-about-logo" aria-hidden="true">
+              NPTEL
             </span>
-            <span className="rounded-full border border-black/5 dark:border-white/10 bg-black/5 dark:bg-white/5 px-4 py-1 text-xs font-bold text-slate-600 dark:text-slate-300">
-              Sem 2 SGPA: 9.52
+            <div>
+              <h3>
+                {javaUrl ? (
+                  <a href={javaUrl} target="_blank" rel="noopener noreferrer">
+                    Programming in Java — Elite ↗
+                  </a>
+                ) : (
+                  "Programming in Java — Elite"
+                )}
+              </h3>
+              <p>NPTEL, IIT Kharagpur · April 2026</p>
+            </div>
+          </article>
+          <article className="ay-about-cert">
+            <span className="ay-about-logo" aria-hidden="true">
+              AWS
             </span>
-            <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-1 text-xs font-bold text-cyan-600 dark:text-cyan-400">
-              MCA-CET: 98.76 %ile
-            </span>
-          </div>
-        </motion.div>
-      </motion.div>
-    </section>
+            <div>
+              <h3>
+                {awsUrl ? (
+                  <a href={awsUrl} target="_blank" rel="noopener noreferrer">
+                    Machine Learning Foundations ↗
+                  </a>
+                ) : (
+                  "Machine Learning Foundations"
+                )}
+              </h3>
+              <p>AWS Academy · April 2026</p>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <section className="ay-about-award glass-panel">
+        <svg
+          aria-hidden="true"
+          width="36"
+          height="36"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        >
+          <path d="M6 3h12v5c0 10-12 10-12 0z M6 5H2q0 7 5 7 M18 5h4q0 7-5 7 M12 16v5 M7 21h10" />
+        </svg>
+        <div>
+          <h2>Top 25 at the Odoo Hackathon</h2>
+          <p>
+            I led a team of three building TransitOps. I worked on the interface
+            and implemented role-based access control on the backend.
+          </p>
+        </div>
+      </section>
+    </Container>
   );
-};
-
-export default About;
+}

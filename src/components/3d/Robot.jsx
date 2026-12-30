@@ -14,28 +14,94 @@ import { useGraph, useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils'
 
-export default function Robot(props) {
+export default function Robot({ targetOpacity = 1, ...props }) {
   const group = React.useRef()
   const { scene } = useGLTF('/models/robot_playground-transformed.glb', '/draco/')
   const clone = React.useMemo(() => SkeletonUtils.clone(scene), [scene])
   const { nodes, materials } = useGraph(clone)
 
-  // MOUSE FOLLOW LOGIC
- useFrame((state) => {
-    if (!group.current) return;
+  const targetOpacityRef = React.useRef(targetOpacity)
+  React.useEffect(() => {
+    targetOpacityRef.current = targetOpacity
+  }, [targetOpacity])
 
-    // TARGETS: Rotation based on mouse
-    const targetY = (state.mouse.x * Math.PI) / 5;
-    const targetX = -(state.mouse.y * Math.PI) / 8;
+  const opacityRef = React.useRef(targetOpacity)
 
-    // LERP: Smooth the movement (0.05 is buttery smooth)
-    group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, targetY, 0.05);
-    group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetX, 0.05);
+  // Clone materials in a ref inside useLayoutEffect so originals stay untouched
+  // and useFrame can damp opacity cleanly without mutating memoized render values.
+  const clonedMatsRef = React.useRef([])
+
+  // Apply cloned materials & pull floating shapes closer without editing the mesh tree
+  React.useLayoutEffect(() => {
+    if (!group.current) return
+    const holo = group.current.getObjectByName('holo')
+    if (holo) {
+      holo.scale.setScalar(0.068)
+      holo.position.set(0, 0.32, 0)
+    }
+    const ground = group.current.getObjectByName('ground')
+    if (ground) {
+      ground.scale.setScalar(0.088)
+    }
+
+    const entries = []
+    if (materials.holo1) {
+      const m = materials.holo1.clone()
+      m.transparent = true
+      entries.push({ original: materials.holo1, clone: m, baseOpacity: materials.holo1.opacity ?? 1 })
+    }
+    if (materials.material) {
+      const m = materials.material.clone()
+      m.transparent = true
+      entries.push({ original: materials.material, clone: m, baseOpacity: materials.material.opacity ?? 1 })
+    }
+
+    group.current.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return
+      const match = entries.find((e) => e.original === obj.material || e.clone === obj.material)
+      if (match) {
+        obj.material = match.clone
+      }
+    })
+    clonedMatsRef.current = entries
+
+    return () => {
+      entries.forEach((entry) => entry.clone.dispose())
+      clonedMatsRef.current = []
+    }
+  }, [materials])
+
+  // MOUSE FOLLOW + SMOOTH OPACITY LOGIC (separate from Scene.jsx groupRef)
+  useFrame((state, delta) => {
+    if (!group.current) return
+
+    const dt = Math.min(delta, 0.1)
+    const damp = 1 - Math.exp(-5.0 * dt)
+
+    // Smooth opacity dimming across routes
+    opacityRef.current = THREE.MathUtils.lerp(
+      opacityRef.current,
+      targetOpacityRef.current,
+      damp
+    )
+    const currentDim = opacityRef.current
+    const entries = clonedMatsRef.current
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i]
+      entry.clone.opacity = entry.baseOpacity * currentDim
+      entry.clone.depthWrite = currentDim > 0.65
+    }
+
+    // TARGETS: Rotation based on pointer
+    const targetY = (state.pointer.x * Math.PI) / 5
+    const targetX = -(state.pointer.y * Math.PI) / 8
+
+    group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, targetY, damp)
+    group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetX, damp)
 
     // Subtle breathing/floating effect
-    group.current.position.y = Math.sin(state.clock.elapsedTime) * 0.1;
+    group.current.position.y = Math.sin(state.clock.elapsedTime) * 0.1
   })
-
 
   return (
     <group ref={group} {...props} dispose={null}>
