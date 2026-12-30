@@ -71,8 +71,11 @@ const RecaptchaWidget = forwardRef(function RecaptchaWidget(
     loadRecaptchaScript()
       .then((grecaptcha) => {
         if (cancelled || !container) return;
+        // Mount into a fresh child node so theme toggles never reuse a rendered host
+        const mount = document.createElement("div");
         container.innerHTML = "";
-        widgetIdRef.current = grecaptcha.render(container, {
+        container.appendChild(mount);
+        widgetIdRef.current = grecaptcha.render(mount, {
           sitekey: siteKey,
           theme: theme === "light" ? "light" : "dark",
           callback: (token) => callbacksRef.current.onVerify?.(token),
@@ -94,11 +97,11 @@ const RecaptchaWidget = forwardRef(function RecaptchaWidget(
   if (!siteKey) return null;
 
   return (
-    <div
-      ref={containerRef}
-      className="min-h-[78px] overflow-x-auto"
-      aria-label="reCAPTCHA verification"
-    />
+    <div className="recaptcha-field-box" aria-label="reCAPTCHA verification">
+      <div className="recaptcha-scale-wrap">
+        <div ref={containerRef} className="recaptcha-widget-shell" />
+      </div>
+    </div>
   );
 });
 

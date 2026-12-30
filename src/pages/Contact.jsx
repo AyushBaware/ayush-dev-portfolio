@@ -35,12 +35,14 @@ export default function Contact() {
   const formRef = useRef(null);
   const recaptchaRef = useRef(null);
   const [isSending, setIsSending] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState("");
+  // Scope token to the active theme so toggling light/dark invalidates stale solved tokens
+  const [captcha, setCaptcha] = useState({ token: "", theme });
   const [captchaError, setCaptchaError] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(() => getRemainingCooldown());
   const [copied, setCopied] = useState(false);
 
   const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY || "";
+  const activeCaptchaToken = captcha.theme === theme ? captcha.token : "";
 
   useEffect(() => {
     if (cooldownSec <= 0) return undefined;
@@ -66,14 +68,6 @@ export default function Contact() {
     const form = formRef.current;
     if (!form) return;
 
-    // Honeypot: silently discard bot submissions
-    const honeypot = form.elements.namedItem("website")?.value?.trim();
-    if (honeypot) {
-      form.reset();
-      toast.success("Message received!");
-      return;
-    }
-
     const remaining = getRemainingCooldown();
     if (remaining > 0) {
       setCooldownSec(remaining);
@@ -98,7 +92,7 @@ export default function Contact() {
       return;
     }
 
-    if (recaptchaSiteKey && !captchaToken) {
+    if (recaptchaSiteKey && !activeCaptchaToken) {
       toast.error("Please complete the CAPTCHA verification.");
       return;
     }
@@ -123,14 +117,14 @@ export default function Contact() {
           // ignore storage errors
         }
         setCooldownSec(Math.ceil(COOLDOWN_MS / 1000));
-        toast.success("Message received! I will reply soon.");
+        toast.success("Message sent! I'll get back to you soon.");
         form.reset();
-        setCaptchaToken("");
+        setCaptcha({ token: "", theme });
         recaptchaRef.current?.reset();
       })
       .catch(() => {
         toast.error("Unable to send your message right now. Please try again later.");
-        setCaptchaToken("");
+        setCaptcha({ token: "", theme });
         recaptchaRef.current?.reset();
       })
       .finally(() => setIsSending(false));
@@ -227,18 +221,6 @@ export default function Contact() {
             onSubmit={handleSubmit}
             className="glass-panel relative z-10 space-y-5 rounded-xl p-6 sm:p-8"
           >
-            {/* Honeypot field — hidden from humans & screen readers */}
-            <div className="sr-only" aria-hidden="true">
-              <label htmlFor="contact-website">Website</label>
-              <input
-                id="contact-website"
-                type="text"
-                name="website"
-                tabIndex={-1}
-                autoComplete="off"
-              />
-            </div>
-
             <div>
               <label
                 htmlFor="contact-name"
@@ -302,12 +284,12 @@ export default function Contact() {
                   siteKey={recaptchaSiteKey}
                   theme={theme}
                   onVerify={(token) => {
-                    setCaptchaToken(token);
+                    setCaptcha({ token, theme });
                     setCaptchaError(false);
                   }}
-                  onExpire={() => setCaptchaToken("")}
+                  onExpire={() => setCaptcha({ token: "", theme })}
                   onError={() => {
-                    setCaptchaToken("");
+                    setCaptcha({ token: "", theme });
                     setCaptchaError(true);
                   }}
                 />
