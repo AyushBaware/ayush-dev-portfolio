@@ -10,18 +10,15 @@ Title: Robot Playground
 
 import * as THREE from 'three'
 import React from 'react'
-import { useRef, useMemo } from 'react'
 import { useGraph, useFrame } from '@react-three/fiber'
-import {  useGLTF, useAnimations } from '@react-three/drei'
-import { MathUtils } from 'three'
+import { useGLTF } from '@react-three/drei'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils'
 
 export default function Robot(props) {
   const group = React.useRef()
-  const { scene, animations } = useGLTF('/models/robot_playground-transformed.glb')
+  const { scene } = useGLTF('/models/robot_playground-transformed.glb', '/draco/')
   const clone = React.useMemo(() => SkeletonUtils.clone(scene), [scene])
   const { nodes, materials } = useGraph(clone)
-  const { actions } = useAnimations(animations, group)
 
   // MOUSE FOLLOW LOGIC
  useFrame((state) => {
@@ -277,4 +274,4 @@ export default function Robot(props) {
   )
 }
 
-useGLTF.preload('/models/robot_playground-transformed.glb')
+useGLTF.preload('/models/robot_playground-transformed.glb', '/draco/')

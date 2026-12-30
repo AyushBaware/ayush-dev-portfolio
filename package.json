@@ -14,7 +14,6 @@
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
     "@tailwindcss/vite": "^4.1.18",
-    "emailjs-com": "^3.2.0",
     "framer-motion": "^12.28.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

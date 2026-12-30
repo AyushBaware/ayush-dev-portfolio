@@ -34,4 +34,5 @@ export function ThemeProvider({ children }) {
 }
 
 // Custom hook for easy access
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => useContext(ThemeContext);

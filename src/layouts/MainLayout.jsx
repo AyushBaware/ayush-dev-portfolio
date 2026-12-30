@@ -19,8 +19,10 @@ export default function MainLayout() {
   const location = useLocation();
   const { progress } = useProgress();
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
-  const [showLoader, setShowLoader] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [forceHide, setForceHide] = useState(false);
+
+  const showLoader = !forceHide && !hasLoaded;
 
   // Minimum display time so it never flashes on fast/cached loads
   useEffect(() => {
@@ -30,14 +32,16 @@ export default function MainLayout() {
 
   // Normal path: hide once loading is actually done
   useEffect(() => {
-    if (progress === 100 && minTimeElapsed) {
-      setShowLoader(false);
+    if (progress === 100 && minTimeElapsed && !hasLoaded) {
+      const doneTimer = setTimeout(() => setHasLoaded(true), 0);
+      return () => clearTimeout(doneTimer);
     }
-  }, [progress, minTimeElapsed]);
+    return undefined;
+  }, [progress, minTimeElapsed, hasLoaded]);
 
   // Safety path 1: stall detection — progress hasn't moved in STALL_TIMEOUT ms
   useEffect(() => {
-    if (progress === 100) return; // already done, nothing to detect
+    if (progress === 100) return undefined; // already done, nothing to detect
     const stallTimer = setTimeout(() => setForceHide(true), STALL_TIMEOUT);
     return () => clearTimeout(stallTimer);
     // resets every time progress changes — so a moving download keeps extending it
@@ -48,10 +52,6 @@ export default function MainLayout() {
     const hardTimer = setTimeout(() => setForceHide(true), MAX_LOADER_TIME);
     return () => clearTimeout(hardTimer);
   }, []);
-
-  useEffect(() => {
-    if (forceHide) setShowLoader(false);
-  }, [forceHide]);
 
   useEffect(() => {
     document.body.style.overflow = showLoader ? "hidden" : "";
@@ -103,7 +103,7 @@ export default function MainLayout() {
       </div>
 
       {/* 3. Cinematic Vignette */}
-      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.3)_100%] dark:bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.5)_100%)]" />
+      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.3)_100%)] dark:bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.5)_100%)]" />
     </div>
   );
 }

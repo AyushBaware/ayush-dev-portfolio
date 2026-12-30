@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { FaGithub, FaLinkedin } from "react-icons/fa";
 
 /** Cycles through an array of strings with a typewriter effect */
 function useTypewriter(words, speed = 80, pause = 2200) {

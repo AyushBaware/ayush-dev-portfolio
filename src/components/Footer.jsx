@@ -1,6 +1,3 @@
-import React from "react";
-import { motion } from "framer-motion";
-
 function Footer() {
   return (
     <footer className="pointer-events-auto w-full border-t border-white/5 py-4 sm:py-5 backdrop-blur-sm">

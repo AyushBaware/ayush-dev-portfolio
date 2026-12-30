@@ -23,7 +23,7 @@ export const projects = [
     description:
       "AI-powered PWA for personal finance: voice-based expense logging, automatic ML categorisation, and real-time analytics dashboards. Handles offline-first sync via Firebase, so your budget data is always available.",
     tags: ["React", "Firebase", "Tailwind CSS", "PWA", "AI"],
-    github: "https://github.com/AyushBaware/finsight-ai-finance-manager.git",
+    github: "https://github.com/AyushBaware/finsight-ai-finance-manager",
     live: "https://finsight-ai-finance-manager.vercel.app/",
     category: "AI & Full Stack",
     featured: true,
@@ -34,7 +34,7 @@ export const projects = [
   description:
     "Full-stack RAG platform for document intelligence: upload PDFs/DOCX/PPTs and get AI summaries, notes, and a grounded chat assistant with citations. Vector search via MongoDB Atlas, BYOK Gemini integration, and Google OAuth session history.",
   tags: ["React", "Node.js", "RAG", "MongoDB Atlas", "Gemini AI"],
-  github: "https://github.com/AyushBaware/ai-document-assistant.git",
+  github: "https://github.com/AyushBaware/ai-document-assistant",
   live: "https://documind-ai-brown.vercel.app",
   category: "AI & Full Stack",
   featured: false,
@@ -45,7 +45,7 @@ export const projects = [
     description:
       "A 3D dashboard that turns a to-do list into an orbital experience. Built with React Three Fiber and glassmorphism UI; lazy-loads 3D assets to stay at a solid 60 FPS even on mid-range devices.",
     tags: ["React", "Three.js", "Tailwind CSS", "R3F"],
-    github: "https://github.com/AyushBaware/Immersive-Task-Interface.git",
+    github: "https://github.com/AyushBaware/Immersive-Task-Interface",
     live: "https://task-orbiter-3d.vercel.app",
     category: "3D Interaction",
     featured: false,
