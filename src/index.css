@@ -524,13 +524,13 @@
     }
   }
 
-  /* Rounded form-field container for reCAPTCHA v2; matching color-scheme prevents white iframe edges */
+  /* Rounded form-field container for reCAPTCHA v2 — no fixed height, scaling, or cropping */
   .recaptcha-field-box {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    padding: 0.625rem 0.75rem;
+    padding: 0.75rem 0.5rem;
     border-radius: 0.75rem;
     border: 1px solid var(--border-strong);
     background-color: var(--surface-solid);
@@ -538,51 +538,20 @@
 
   @media (min-width: 640px) {
     .recaptcha-field-box {
-      justify-content: flex-start;
       padding: 0.75rem 1rem;
     }
   }
 
-  .recaptcha-scale-wrap {
-    position: relative;
-    width: 304px;
-    height: 78px;
-    flex-shrink: 0;
-  }
-
+  /* Matching color-scheme prevents Chromium's opaque white backdrop behind the cross-origin iframe */
   .recaptcha-widget-shell {
-    width: 304px;
-    height: 78px;
-    border-radius: 4px;
-    overflow: hidden;
     color-scheme: light;
     background-color: transparent;
-    transform-origin: top left;
+    line-height: 0;
   }
 
   .recaptcha-widget-shell iframe {
     display: block;
     color-scheme: light;
     background-color: transparent;
-  }
-
-  @media (max-width: 459px) {
-    .recaptcha-scale-wrap {
-      width: 268px;
-      height: 69px;
-    }
-    .recaptcha-widget-shell {
-      transform: scale(0.88);
-    }
-  }
-
-  @media (max-width: 399px) {
-    .recaptcha-scale-wrap {
-      width: 228px;
-      height: 59px;
-    }
-    .recaptcha-widget-shell {
-      transform: scale(0.75);
-    }
   }
 }
