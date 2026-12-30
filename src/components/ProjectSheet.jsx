@@ -40,6 +40,8 @@ function SheetMedia({ project }) {
           <img
             src={project.image}
             alt={project.imageAlt || project.title}
+            width={project.imageWidth}
+            height={project.imageHeight}
             className="aspect-[9/19] w-full object-cover object-top"
           />
         </div>
@@ -52,6 +54,8 @@ function SheetMedia({ project }) {
       <img
         src={project.image}
         alt={project.imageAlt || project.title}
+        width={project.imageWidth}
+        height={project.imageHeight}
         className="h-full w-full object-cover"
       />
       {project.imageType === "concept" && (

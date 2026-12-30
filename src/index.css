@@ -451,4 +451,42 @@
       height: 26px;
     }
   }
+
+  /* Subtle cyan click/tap ripple overlay (transform + opacity only, idle at rest) */
+  .click-ripple-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 68px;
+    height: 68px;
+    border-radius: 9999px;
+    border: 1.5px solid var(--accent);
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -50%) scale(0.18);
+    pointer-events: none;
+  }
+
+  .click-ripple-ring.is-active {
+    visibility: visible;
+    will-change: transform, opacity;
+    animation: click-ripple-expand 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes click-ripple-expand {
+    0% {
+      opacity: 0.58;
+      transform: translate(-50%, -50%) scale(0.18);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .click-ripple-ring {
+      display: none !important;
+    }
+  }
 }

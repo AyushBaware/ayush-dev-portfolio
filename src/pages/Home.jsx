@@ -68,6 +68,8 @@ function ProjectCover({ project }) {
       <img
         src={project.image}
         alt={project.imageAlt || project.title}
+        width={project.imageWidth}
+        height={project.imageHeight}
         decoding="async"
         className="h-full w-full object-cover"
       />
@@ -306,7 +308,7 @@ export default function Home() {
                           href={project.github}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`${project.title} on GitHub`}
+                          aria-label={`Code for ${project.title} on GitHub`}
                           className="inline-flex min-h-[40px] items-center gap-1.5 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
                         >
                           <FiGithub size={15} aria-hidden="true" />

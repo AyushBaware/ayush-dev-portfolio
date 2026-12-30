@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import Loader from "../components/Loader";
+import ClickRipple from "../components/ClickRipple";
 import { useTheme } from "../context/ThemeContext";
 import { PAGE_TRANSITION } from "../lib/motion";
 
@@ -82,6 +83,8 @@ export default function MainLayout() {
         <AnimatePresence>
           {showLoader && <Loader progress={sceneProgress} />}
         </AnimatePresence>
+
+        <ClickRipple />
 
         {/* Background 3D canvas (lazy chunk, persistent across all routes, never remounted) */}
         <div
