@@ -10,10 +10,23 @@ export const POSTER_PATHS = {
   light: "/robot-poster-light.webp",
 };
 
-// Replaced after generating the exact transparent WebP posters from the live GLB render.
 export const POSTER_META = {
-  dark: { width: 420, height: 420, unitsW: 3.1, unitsH: 2.5, anchorX: 0.5, anchorY: 0.85 },
-  light: { width: 420, height: 420, unitsW: 3.1, unitsH: 2.5, anchorX: 0.5, anchorY: 0.85 },
+  dark: {
+    width: 560,
+    height: 517,
+    unitsW: 2.4762,
+    unitsH: 2.287,
+    anchorX: 0.4768,
+    anchorY: 0.8427,
+  },
+  light: {
+    width: 560,
+    height: 517,
+    unitsW: 2.4762,
+    unitsH: 2.287,
+    anchorX: 0.4768,
+    anchorY: 0.8427,
+  },
 };
 
 export function getBreakpoint(width) {
