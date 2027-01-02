@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useReducedMotion } from "framer-motion";
 
 export default function Card({
@@ -12,16 +12,18 @@ export default function Card({
 }) {
   const Tag = as;
   const cardRef = useRef(null);
+  const spotlightRef = useRef(null);
   const prefersReduced = useReducedMotion();
-  const [spotlight, setSpotlight] = useState(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const enableTilt = interactive && !prefersReduced;
 
   const handleMove = (e) => {
     onMouseMove?.(e);
     if (!enableTilt || !cardRef.current) return;
-    if (window.matchMedia && !window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    if (
+      window.matchMedia &&
+      !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    ) {
       return;
     }
     const rect = cardRef.current.getBoundingClientRect();
@@ -29,46 +31,45 @@ export default function Card({
     const y = e.clientY - rect.top;
     const px = x / rect.width;
     const py = y / rect.height;
-    setSpotlight({ x, y });
-    setTilt({
-      rx: (0.5 - py) * 3.5,
-      ry: (px - 0.5) * 3.5,
-    });
+    const rx = (0.5 - py) * 3.5;
+    const ry = (px - 0.5) * 3.5;
+
+    cardRef.current.style.transition = "transform 120ms ease-out";
+    cardRef.current.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+
+    if (spotlightRef.current) {
+      spotlightRef.current.style.background = `radial-gradient(280px circle at ${x}px ${y}px, var(--spotlight), transparent 70%)`;
+      spotlightRef.current.style.opacity = "1";
+    }
   };
 
   const handleLeave = (e) => {
     onMouseLeave?.(e);
     if (!enableTilt) return;
-    setSpotlight(null);
-    setTilt({ rx: 0, ry: 0 });
+    if (cardRef.current) {
+      cardRef.current.style.transition = "transform 300ms ease-out";
+      cardRef.current.style.transform = "";
+    }
+    if (spotlightRef.current) {
+      spotlightRef.current.style.opacity = "0";
+    }
   };
-
-  const transform =
-    enableTilt && (tilt.rx !== 0 || tilt.ry !== 0)
-      ? `perspective(900px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`
-      : undefined;
 
   return (
     <Tag
       ref={cardRef}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
-      style={{
-        transform,
-        transition: spotlight ? "transform 120ms ease-out" : "transform 300ms ease-out",
-      }}
       className={`relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)] backdrop-blur-md transition-colors duration-200 ${
         interactive ? "hover:border-[var(--border-hover)]" : ""
       } ${className}`}
       {...props}
     >
-      {enableTilt && spotlight && (
+      {enableTilt && (
         <span
+          ref={spotlightRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 opacity-100 transition-opacity duration-200"
-          style={{
-            background: `radial-gradient(280px circle at ${spotlight.x}px ${spotlight.y}px, var(--spotlight), transparent 70%)`,
-          }}
+          className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-200"
         />
       )}
       <div className="relative z-10 h-full">{children}</div>
