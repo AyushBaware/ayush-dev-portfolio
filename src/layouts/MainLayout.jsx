@@ -5,6 +5,7 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import ClickRipple from "../components/ClickRipple";
 import RobotPoster from "../components/RobotPoster";
+import CanvasErrorBoundary from "../components/3d/CanvasErrorBoundary";
 import { shouldSkip3DForDataSaver } from "../components/3d/qualityManager";
 import { useTheme } from "../context/ThemeContext";
 import { PAGE_TRANSITION } from "../lib/motion";
@@ -84,7 +85,7 @@ export default function MainLayout() {
             reducedMotion={reducedMotion}
           />
 
-          {!skip3DForDataSaver && (
+          {!skip3DForDataSaver && sceneState !== "fallback" && (
             <div
               data-canvas-ready={canvasReady ? "true" : "false"}
               className="absolute inset-0 h-full w-full"
@@ -93,14 +94,16 @@ export default function MainLayout() {
                 transition: reducedMotion ? "none" : "opacity 260ms ease",
               }}
             >
-              <Suspense fallback={null}>
-                <CanvasStage
-                  onSceneReady={handleSceneReady}
-                  onScenePending={handleScenePending}
-                  onFallback={handleCanvasFallback}
-                  reducedMotion={reducedMotion}
-                />
-              </Suspense>
+              <CanvasErrorBoundary onError={handleCanvasFallback} fallback={null}>
+                <Suspense fallback={null}>
+                  <CanvasStage
+                    onSceneReady={handleSceneReady}
+                    onScenePending={handleScenePending}
+                    onFallback={handleCanvasFallback}
+                    reducedMotion={reducedMotion}
+                  />
+                </Suspense>
+              </CanvasErrorBoundary>
             </div>
           )}
         </div>
