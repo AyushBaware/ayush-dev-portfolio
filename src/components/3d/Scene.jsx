@@ -5,11 +5,14 @@ import { useCallback, useRef, useEffect, useLayoutEffect, useMemo } from "react"
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Environment, Lightformer, Sparkles } from "@react-three/drei";
+import {
+  BASE_CAMERA_Z,
+  computeRobotFraming,
+  getRouteKind,
+} from "../../lib/robotFraming";
 import Robot from "./Robot";
 
-const INTRO_DURATION_MS = 2000;
-const INTRO_STORAGE_KEY = "studio_intro_done";
-const BASE_CAMERA_POS = new THREE.Vector3(0, 0, 5);
+const BASE_CAMERA_POS = new THREE.Vector3(0, 0, BASE_CAMERA_Z);
 const DEFAULT_ACCENT_DARK = new THREE.Color("#22d3ee");
 const DEFAULT_ACCENT_LIGHT = new THREE.Color("#0e7490");
 
@@ -18,37 +21,6 @@ const MIN_FLIGHT_DURATION = 1.45;
 const MAX_FLIGHT_DURATION = 1.78;
 const REDUCED_FADE_OUT_S = 0.16;
 const REDUCED_FADE_IN_S = 0.2;
-
-function getBreakpoint(width) {
-  if (width < 640) return "phone";
-  if (width < 1024) return "tablet";
-  return "desktop";
-}
-
-function getRouteKind(path) {
-  if (path === "/") return "home";
-  if (path === "/about") return "about";
-  if (path === "/skills") return "skills";
-  if (path === "/projects" || path.startsWith("/projects/")) return "projects";
-  if (path === "/contact") return "contact";
-  return "notfound";
-}
-
-function hasPlayedIntro() {
-  try {
-    return window.sessionStorage.getItem(INTRO_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markIntroPlayed() {
-  try {
-    window.sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
-  } catch {
-    // ignore storage errors in private browsing
-  }
-}
 
 /**
  * Cubic Hermite scalar evaluation with end velocity = 0.
@@ -105,147 +77,8 @@ function createFloorShadowTexture() {
   return tex;
 }
 
-/**
- * Pure framing calculation using live window dimensions + route path.
- * Never pass position/scale/rotation as dynamic JSX props on <group ref={groupRef}>.
- */
-function computeFraming(path, viewport) {
-  const width = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const height = typeof window !== "undefined" ? window.innerHeight : 720;
-  const bp = getBreakpoint(width);
-  const route = getRouteKind(path);
-
-  if (bp === "phone") {
-    if (route === "about") {
-      return { pos: [0, -1.55, -2.5], scale: 0.78, rotY: -0.22, opacity: 0.22 };
-    }
-    if (route === "skills") {
-      return { pos: [0, -1.35, -2.8], scale: 0.85, rotY: 0.2, opacity: 0.2 };
-    }
-    if (route === "projects") {
-      return { pos: [0, -1.55, -2.6], scale: 0.8, rotY: -0.32, opacity: 0.22 };
-    }
-    if (route === "contact") {
-      return { pos: [0, -1.75, -2.4], scale: 0.74, rotY: 0.28, opacity: 0.22 };
-    }
-    if (route === "notfound") {
-      return { pos: [0, -1.9, -1.5], scale: 0.7, rotY: -0.18, opacity: 0.84 };
-    }
-    // Home phone: cleanly below text, CTAs, 3-column facts, and availability note
-    return { pos: [0, -2.42, -1.4], scale: 0.62, rotY: -0.18, opacity: 1 };
-  }
-
-  if (bp === "tablet") {
-    if (route === "about") {
-      return { pos: [1.3, -1.4, -2.4], scale: 0.92, rotY: -0.38, opacity: 0.24 };
-    }
-    if (route === "skills") {
-      return { pos: [0, -1.5, -2.7], scale: 1.05, rotY: 0.22, opacity: 0.22 };
-    }
-    if (route === "projects") {
-      return { pos: [1.4, -1.45, -2.5], scale: 0.95, rotY: -0.4, opacity: 0.22 };
-    }
-    if (route === "contact") {
-      return { pos: [-1.25, -1.65, -2.2], scale: 0.88, rotY: 0.34, opacity: 0.28 };
-    }
-    if (route === "notfound") {
-      return { pos: [0, -1.8, -1.1], scale: 0.95, rotY: -0.2, opacity: 0.86 };
-    }
-    // Home tablet (640–1023px): exact measured model bounds (top +2.15*s, bottom -0.22*s)
-    // keep the entire robot + antenna + floor disc cleanly below the centered glass panel.
-    const z = -0.75;
-    const d = (5 - z) / 5;
-    const vW = viewport.width * d;
-    const vH = viewport.height * d;
-    const extraWrap = width < 720 ? 18 : 0;
-    const panelBottomPx = (height <= 720 ? 458 : 518) + extraWrap;
-    const topEdgeFrac = (panelBottomPx + 14) / height;
-    const availFrac = Math.max(0.26, 0.98 - topEdgeFrac);
-    const maxScaleH = (availFrac * vH) / 2.37;
-    const maxScaleW = (vW * 0.9) / 3.04;
-    const scale = THREE.MathUtils.clamp(Math.min(maxScaleH, maxScaleW), 0.58, 1.08);
-    const topWorldY = (0.5 - topEdgeFrac) * vH;
-    const y = topWorldY - 2.15 * scale;
-    return { pos: [0, y, z], scale, rotY: -0.18, opacity: 1 };
-  }
-
-  // Desktop (1024px+): robot visible on ALL routes — hero on Home, free space / dimmed on sub-pages
-  if (route === "about") {
-    const z = -1.9;
-    const d = (5 - z) / 5;
-    const vW = viewport.width * d;
-    return {
-      pos: [vW * 0.31, -1.25, z],
-      scale: 1.08,
-      rotY: -0.48,
-      opacity: 0.28,
-    };
-  }
-
-  if (route === "skills") {
-    return { pos: [0, -1.45, -3.4], scale: 1.65, rotY: 0.24, opacity: 0.24 };
-  }
-
-  if (route === "projects") {
-    const z = -2.2;
-    const d = (5 - z) / 5;
-    const vW = viewport.width * d;
-    return {
-      pos: [vW * 0.32, -1.15, z],
-      scale: 1.18,
-      rotY: -0.46,
-      opacity: 0.28,
-    };
-  }
-
-  if (route === "contact") {
-    // Lower-left free space below email and social buttons on Contact
-    const z = -1.5;
-    const d = (5 - z) / 5;
-    const vW = viewport.width * d;
-    return {
-      pos: [-vW * 0.28, -1.95, z],
-      scale: 0.86,
-      rotY: 0.36,
-      opacity: 0.42,
-    };
-  }
-
-  if (route === "notfound") {
-    const z = -0.8;
-    const d = (5 - z) / 5;
-    const vW = viewport.width * d;
-    const vH = viewport.height * d;
-    const scale = Math.max(1.05, Math.min(1.42, (vH * 0.6) / 2.12));
-    return {
-      pos: [Math.min(vW * 0.24, vW * 0.5 - scale * 1.2 - 0.3), -scale * 1.02, z],
-      scale,
-      rotY: -0.28,
-      opacity: 0.9,
-    };
-  }
-
-  // Home desktop: full robot, floating shapes, and floor disc visible without clipping or panel overlap
-  const z = -0.35;
-  const depthRatio = (5 - z) / 5;
-  const vW = viewport.width * depthRatio;
-  const vH = viewport.height * depthRatio;
-  const maxScaleH = (vH * 0.68) / 2.28;
-  const maxScaleW = (vW * 0.48) / 3.04;
-  const scale = Math.max(1.04, Math.min(1.52, maxScaleH, maxScaleW));
-
-  const visualHalfWidth = scale * 1.5;
-  const rightMargin = Math.max(0.28, vW * 0.035);
-  const maxX = vW * 0.5 - visualHalfWidth - rightMargin;
-  const preferredX = Math.max(visualHalfWidth + 0.08, vW * 0.255);
-  const x = Math.min(preferredX, maxX);
-  const y = -scale * 0.92;
-
-  return { pos: [x, y, z], scale, rotY: -0.22, opacity: 1 };
-}
-
 export default function Scene({
-  introReady = false,
+  onSceneReady,
   reducedMotion = false,
   isPhone = false,
 }) {
@@ -256,7 +89,7 @@ export default function Scene({
   const groupRef = useRef(null);
   const shadowRef = useRef(null);
   const accentLightRef = useRef(null);
-  const { viewport } = useThree();
+  const { viewport, gl, scene, camera } = useThree();
 
   const isDark = theme === "dark";
   const route = getRouteKind(path);
@@ -265,8 +98,10 @@ export default function Scene({
   const isDarkRef = useRef(isDark);
   const reducedMotionRef = useRef(reducedMotion);
   const projectAccentRef = useRef(projectAccent);
-  const introReadyRef = useRef(introReady);
   const isPhoneRef = useRef(isPhone);
+  const onSceneReadyRef = useRef(onSceneReady);
+  const robotMountedRef = useRef(false);
+  const readyStateRef = useRef({ compiled: false, frames: 0, notified: false });
 
   useEffect(() => {
     pathRef.current = path;
@@ -281,11 +116,15 @@ export default function Scene({
     projectAccentRef.current = projectAccent;
   }, [projectAccent]);
   useEffect(() => {
-    introReadyRef.current = introReady;
-  }, [introReady]);
-  useEffect(() => {
     isPhoneRef.current = isPhone;
   }, [isPhone]);
+  useEffect(() => {
+    onSceneReadyRef.current = onSceneReady;
+  }, [onSceneReady]);
+
+  const handleRobotReady = useCallback(() => {
+    robotMountedRef.current = true;
+  }, []);
 
   const shadowTexture = useMemo(() => createFloorShadowTexture(), []);
   useEffect(() => {
@@ -293,9 +132,6 @@ export default function Scene({
       if (shadowTexture) shadowTexture.dispose();
     };
   }, [shadowTexture]);
-
-  const introPendingRef = useRef(!reducedMotion && !hasPlayedIntro());
-  const introStartMsRef = useRef(null);
 
   // Flight controller state kept purely in refs (zero re-renders per frame)
   const flightOpacityRef = useRef(1);
@@ -340,7 +176,7 @@ export default function Scene({
   useLayoutEffect(() => {
     if (initializedRef.current || !groupRef.current) return;
     initializedRef.current = true;
-    const initial = computeFraming(pathRef.current, viewport);
+    const initial = computeRobotFraming(pathRef.current, viewport);
     const initialRoute = getRouteKind(pathRef.current);
     const f = flightRef.current;
 
@@ -369,7 +205,7 @@ export default function Scene({
     }
   }, [viewport]);
 
-  const targetOpacity = computeFraming(path, viewport).opacity;
+  const targetOpacity = computeRobotFraming(path, viewport).opacity;
 
   const _tmpPos = useRef(new THREE.Vector3());
   const _tmpCamTarget = useRef(new THREE.Vector3());
@@ -378,9 +214,27 @@ export default function Scene({
   useFrame((state, delta) => {
     if (!groupRef.current) return;
 
+    // Verify model readiness, compile shaders once, and wait for 2 painted frames before crossfade.
+    if (robotMountedRef.current && !readyStateRef.current.notified) {
+      if (!readyStateRef.current.compiled) {
+        readyStateRef.current.compiled = true;
+        try {
+          gl.compile(scene, camera);
+        } catch {
+          // continue rendering normally if precompile throws on quirky driver
+        }
+      } else {
+        readyStateRef.current.frames += 1;
+        if (readyStateRef.current.frames >= 2) {
+          readyStateRef.current.notified = true;
+          onSceneReadyRef.current?.();
+        }
+      }
+    }
+
     const activePath = pathRef.current;
     const activeRoute = getRouteKind(activePath);
-    const target = computeFraming(activePath, state.viewport);
+    const target = computeRobotFraming(activePath, state.viewport);
     _tmpPos.current.set(target.pos[0], target.pos[1], target.pos[2]);
 
     const dt = Math.min(delta, 0.05);
@@ -605,30 +459,9 @@ export default function Scene({
       const restY = activeRoute === "projects" ? (0.5 - scrollP) * 0.34 : 0;
       const restZ = activeRoute === "projects" ? 5 - Math.sin(scrollP * Math.PI) * 0.26 : 5;
 
-      // One-time 2-second studio camera reveal when loader clears
-      if (introPendingRef.current && introReadyRef.current) {
-        if (introStartMsRef.current === null) {
-          introStartMsRef.current = performance.now();
-          markIntroPlayed();
-        }
-        const elapsed = performance.now() - introStartMsRef.current;
-        const progress = Math.min(elapsed / INTRO_DURATION_MS, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        const offset = 1 - eased;
-        state.camera.position.set(
-          restX + 0.52 * offset,
-          restY + 0.3 * offset,
-          restZ - 1.05 * offset
-        );
-        state.camera.lookAt(0, 0, 0);
-        if (progress >= 1) {
-          introPendingRef.current = false;
-        }
-      } else {
-        _tmpCamTarget.current.set(restX, restY, restZ);
-        state.camera.position.lerp(_tmpCamTarget.current, 1 - Math.exp(-3.6 * dt));
-        state.camera.lookAt(0, 0, 0);
-      }
+      _tmpCamTarget.current.set(restX, restY, restZ);
+      state.camera.position.lerp(_tmpCamTarget.current, 1 - Math.exp(-3.6 * dt));
+      state.camera.lookAt(0, 0, 0);
     }
 
     // Keep soft floor shadow grounded on the flight floor plane and soften it during lift
@@ -787,6 +620,7 @@ export default function Scene({
           lookAtCta={lookAtCta}
           isHome={route === "home"}
           reducedMotion={reducedMotion}
+          onReady={handleRobotReady}
         />
       </group>
     </>

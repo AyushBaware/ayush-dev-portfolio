@@ -72,6 +72,7 @@ export default function Robot({
   lookAtCta = false,
   isHome = false,
   reducedMotion = false,
+  onReady = null,
   ...props
 }) {
   const group = React.useRef()
@@ -162,11 +163,19 @@ export default function Robot({
     })
     clonedMatsRef.current = entries
 
+    let meshCount = 0
+    group.current.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) meshCount += 1
+    })
+    if (meshCount > 0 && entries.length > 0 && onReady) {
+      onReady()
+    }
+
     return () => {
       entries.forEach((entry) => entry.clone.dispose())
       clonedMatsRef.current = []
     }
-  }, [materials])
+  }, [materials, onReady])
 
   React.useEffect(() => {
     isDarkRef.current = isDark

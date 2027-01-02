@@ -1,61 +1,38 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import { useTheme } from "../../context/ThemeContext";
 import CanvasErrorBoundary from "./CanvasErrorBoundary";
 import Scene from "./Scene";
+import { probeWebGLCapabilities } from "./qualityManager";
 
-function detectWebGLSupport() {
-  if (typeof document === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    const gl =
-      canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false }) ||
-      canvas.getContext("webgl", { failIfMajorPerformanceCaveat: false }) ||
-      canvas.getContext("experimental-webgl");
-    return Boolean(gl);
-  } catch {
-    return false;
-  }
-}
-
-function StudioFallback({ isDark }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="h-full w-full"
-      style={{
-        background: isDark
-          ? "radial-gradient(circle at 72% 48%, rgba(34, 211, 238, 0.14), transparent 44%), radial-gradient(circle at 26% 62%, rgba(99, 102, 241, 0.10), transparent 50%), var(--bg)"
-          : "radial-gradient(circle at 72% 48%, rgba(14, 116, 144, 0.12), transparent 44%), radial-gradient(circle at 26% 62%, rgba(99, 102, 241, 0.08), transparent 50%), var(--bg)",
-      }}
-    />
-  );
-}
-
-function ProgressBridge({ onProgress }) {
-  const { progress } = useProgress();
-  useEffect(() => {
-    onProgress?.(progress);
-  }, [progress, onProgress]);
+function StudioFallback() {
+  // MainLayout renders the aligned theme-matched RobotPoster underneath whenever fallback is active.
   return null;
 }
 
-export default function CanvasStage({ onProgress, onFallback, introReady }) {
+export default function CanvasStage({
+  onSceneReady,
+  onScenePending,
+  onFallback,
+  reducedMotion: reducedMotionProp,
+}) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
-  const [webglSupported] = useState(() => detectWebGLSupport());
+  const [webglCaps] = useState(() => probeWebGLCapabilities());
+  const webglSupported = webglCaps.supported;
   const [contextLost, setContextLost] = useState(false);
   const [tabHidden, setTabHidden] = useState(
     () => typeof document !== "undefined" && document.hidden
   );
-  const [reducedMotion, setReducedMotion] = useState(
+  const [localReducedMotion, setLocalReducedMotion] = useState(
     () =>
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
+  const reducedMotion =
+    typeof reducedMotionProp === "boolean" ? reducedMotionProp : localReducedMotion;
   const [isPhone, setIsPhone] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 640
   );
@@ -86,11 +63,12 @@ export default function CanvasStage({ onProgress, onFallback, introReady }) {
   }, []);
 
   useEffect(() => {
+    if (typeof reducedMotionProp === "boolean") return undefined;
     const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = (e) => setReducedMotion(e.matches);
+    const onChange = (e) => setLocalReducedMotion(e.matches);
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
-  }, []);
+  }, [reducedMotionProp]);
 
   useEffect(() => {
     const mql = window.matchMedia("(max-width: 639px)");
@@ -141,7 +119,7 @@ export default function CanvasStage({ onProgress, onFallback, introReady }) {
   );
 
   if (!webglSupported || contextLost) {
-    return <StudioFallback isDark={isDark} />;
+    return <StudioFallback />;
   }
 
   // Cap DPR to keep GPU load low on HiDPI displays and phones.
@@ -150,7 +128,7 @@ export default function CanvasStage({ onProgress, onFallback, introReady }) {
   return (
     <CanvasErrorBoundary
       onError={onFallback}
-      fallback={<StudioFallback isDark={isDark} />}
+      fallback={<StudioFallback />}
     >
       <Canvas
         shadows="soft"
@@ -166,10 +144,10 @@ export default function CanvasStage({ onProgress, onFallback, introReady }) {
         }}
         onCreated={handleCreated}
       >
-        <ProgressBridge onProgress={onProgress} />
         <Suspense fallback={null}>
           <Scene
-            introReady={introReady}
+            onSceneReady={onSceneReady}
+            onScenePending={onScenePending}
             reducedMotion={reducedMotion}
             isPhone={isPhone}
           />

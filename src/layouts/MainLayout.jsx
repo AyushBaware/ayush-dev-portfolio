@@ -3,69 +3,52 @@ import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import Loader from "../components/Loader";
 import ClickRipple from "../components/ClickRipple";
+import RobotPoster from "../components/RobotPoster";
+import { shouldSkip3DForDataSaver } from "../components/3d/qualityManager";
 import { useTheme } from "../context/ThemeContext";
 import { PAGE_TRANSITION } from "../lib/motion";
 
 const CanvasStage = lazy(() => import("../components/3d/CanvasStage"));
 
-// Loader stays up at least this long so it never flashes on fast/cached loads
-const MIN_LOADER_TIME = 1800;
-// Hard ceiling — if loading isn't done by now, stop blocking the user
-const MAX_LOADER_TIME = 6000;
-// If progress hasn't moved at all for this long, treat it as stalled
-const STALL_TIMEOUT = 3000;
+function useReducedMotionPreference() {
+  const [reduced, setReduced] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+  useEffect(() => {
+    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = (e) => setReduced(e.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
 
 export default function MainLayout() {
   const location = useLocation();
   const outlet = useOutlet();
   const { theme } = useTheme();
-  const [sceneProgress, setSceneProgress] = useState(0);
-  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [forceHide, setForceHide] = useState(false);
+  const reducedMotion = useReducedMotionPreference();
 
-  const showLoader = !forceHide && !hasLoaded;
+  const [skip3DForDataSaver] = useState(() => shouldSkip3DForDataSaver());
+  // "loading" | "ready" | "fallback"
+  const [sceneState, setSceneState] = useState(() =>
+    shouldSkip3DForDataSaver() ? "fallback" : "loading"
+  );
 
-  const handleSceneProgress = useCallback((value) => {
-    setSceneProgress((prev) => (value > prev ? value : prev));
+  const handleSceneReady = useCallback(() => {
+    setSceneState("ready");
+  }, []);
+
+  const handleScenePending = useCallback(() => {
+    setSceneState((prev) => (prev === "fallback" ? prev : "loading"));
   }, []);
 
   const handleCanvasFallback = useCallback(() => {
-    setForceHide(true);
+    setSceneState("fallback");
   }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setMinTimeElapsed(true), MIN_LOADER_TIME);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (sceneProgress === 100 && minTimeElapsed && !hasLoaded) {
-      const doneTimer = setTimeout(() => setHasLoaded(true), 0);
-      return () => clearTimeout(doneTimer);
-    }
-    return undefined;
-  }, [sceneProgress, minTimeElapsed, hasLoaded]);
-
-  useEffect(() => {
-    if (sceneProgress === 100) return undefined;
-    const stallTimer = setTimeout(() => setForceHide(true), STALL_TIMEOUT);
-    return () => clearTimeout(stallTimer);
-  }, [sceneProgress]);
-
-  useEffect(() => {
-    const hardTimer = setTimeout(() => setForceHide(true), MAX_LOADER_TIME);
-    return () => clearTimeout(hardTimer);
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = showLoader ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [showLoader]);
 
   const handleExitComplete = useCallback(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -76,32 +59,50 @@ export default function MainLayout() {
     : location.pathname;
 
   const isDark = theme === "dark";
+  const canvasReady = sceneState === "ready";
+  const showPoster = !canvasReady;
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen w-full overflow-x-clip bg-[var(--bg)] text-[var(--text)] transition-colors duration-200">
-        <AnimatePresence>
-          {showLoader && <Loader progress={sceneProgress} />}
-        </AnimatePresence>
-
         <ClickRipple />
 
-        {/* Background 3D canvas (lazy chunk, persistent across all routes, never remounted) */}
+        {/* Persistent studio backdrop: poster renders immediately; live 3D crossfades in once a model frame is painted */}
         <div
-          className="pointer-events-none fixed inset-0 z-0 h-screen w-full"
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 h-screen w-full overflow-hidden"
           style={{
             background: isDark
               ? "radial-gradient(circle at 74% 46%, rgba(34, 211, 238, 0.08), transparent 44%), radial-gradient(circle at 24% 58%, rgba(99, 102, 241, 0.06), transparent 48%), var(--bg)"
               : "radial-gradient(circle at 74% 46%, rgba(14, 116, 144, 0.08), transparent 44%), radial-gradient(circle at 24% 58%, rgba(99, 102, 241, 0.05), transparent 48%), var(--bg)",
           }}
         >
-          <Suspense fallback={null}>
-            <CanvasStage
-              onProgress={handleSceneProgress}
-              onFallback={handleCanvasFallback}
-              introReady={!showLoader}
-            />
-          </Suspense>
+          <RobotPoster
+            isDark={isDark}
+            pathname={location.pathname}
+            visible={showPoster}
+            reducedMotion={reducedMotion}
+          />
+
+          {!skip3DForDataSaver && (
+            <div
+              data-canvas-ready={canvasReady ? "true" : "false"}
+              className="absolute inset-0 h-full w-full"
+              style={{
+                opacity: canvasReady ? 1 : 0,
+                transition: reducedMotion ? "none" : "opacity 260ms ease",
+              }}
+            >
+              <Suspense fallback={null}>
+                <CanvasStage
+                  onSceneReady={handleSceneReady}
+                  onScenePending={handleScenePending}
+                  onFallback={handleCanvasFallback}
+                  reducedMotion={reducedMotion}
+                />
+              </Suspense>
+            </div>
+          )}
         </div>
 
         {/* Soft vignette */}
@@ -111,7 +112,7 @@ export default function MainLayout() {
           style={{ background: "var(--vignette)" }}
         />
 
-        {/* Main UI layer */}
+        {/* Main UI layer — immediately interactive independent of WebGL readiness */}
         <div className="relative z-20 flex min-h-screen flex-col pointer-events-none">
           <Navbar />
 
