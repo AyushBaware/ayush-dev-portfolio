@@ -518,9 +518,28 @@
     }
   }
 
+  /* Subtle compositor-only breathing float for RobotPoster while WebGL initializes */
+  @keyframes robot-poster-float {
+    0%, 100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -5px, 0);
+    }
+  }
+
+  .robot-poster-float {
+    animation: robot-poster-float 5.71s ease-in-out infinite;
+    will-change: transform;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .click-ripple-burst {
       display: none !important;
+    }
+    .robot-poster-float {
+      animation: none !important;
+      will-change: auto;
     }
   }
 

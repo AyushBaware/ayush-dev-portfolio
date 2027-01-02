@@ -126,6 +126,8 @@ export default function Scene({
   });
   const qualityControllerRef = useRef(new AdaptiveQualityController(initialQualityTier));
   const pointerRef = useRef({ x: 0, y: 0 });
+  const pointerWeightRef = useRef(0);
+  const activationStartRef = useRef(null);
   const activeUntilRef = useRef(0);
   const idleTimerRef = useRef(null);
   const reducedFramesLeftRef = useRef(3);
@@ -251,6 +253,8 @@ export default function Scene({
   useEffect(() => {
     if (restoreEpoch > 0) {
       compileTokenRef.current += 1;
+      activationStartRef.current = null;
+      pointerWeightRef.current = 0;
       readyStateRef.current = {
         compiling: false,
         compiled: false,
@@ -459,6 +463,9 @@ export default function Scene({
       rs.frames += 1;
       if (rs.frames >= 2) {
         rs.notified = true;
+        activationStartRef.current = nowMs;
+        pointerWeightRef.current = reducedMotionRef.current ? 0 : 0.01;
+        wake(1100, 2);
         onSceneReadyRef.current?.();
       }
     }
@@ -667,9 +674,19 @@ export default function Scene({
       f.turnOffset = THREE.MathUtils.lerp(f.turnOffset, targetTurn, attitudeDamp);
       f.pitchOffset = THREE.MathUtils.lerp(f.pitchOffset, targetPitch, attitudeDamp);
 
-      const t = state.clock.elapsedTime;
-      const idleBobY = Math.sin(t * 1.1) * 0.075 * f.idleBlend;
-      const idleRoll = Math.sin(t * 0.72) * 0.015 * f.idleBlend;
+      // Smooth activation ramp: zero vertical/pointer snap on poster-to-live handoff.
+      const wakeElapsedSec =
+        activationStartRef.current !== null
+          ? Math.max(0, (nowMs - activationStartRef.current) / 1000)
+          : 0;
+      const activationWeight =
+        activationStartRef.current !== null
+          ? THREE.MathUtils.smoothstep(wakeElapsedSec, 0, 0.95)
+          : 0;
+      pointerWeightRef.current = activationWeight;
+
+      const idleBobY = Math.sin(wakeElapsedSec * 1.1) * 0.075 * f.idleBlend * activationWeight;
+      const idleRoll = Math.sin(wakeElapsedSec * 0.72) * 0.015 * f.idleBlend * activationWeight;
 
       groupRef.current.position.set(
         f.currPos.x,
@@ -904,6 +921,7 @@ export default function Scene({
           isHome={route === "home"}
           reducedMotion={reducedMotion}
           pointerRef={pointerRef}
+          pointerWeightRef={pointerWeightRef}
           onReady={handleRobotReady}
         />
       </group>

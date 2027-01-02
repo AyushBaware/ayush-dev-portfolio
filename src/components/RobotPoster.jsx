@@ -26,6 +26,7 @@ export default function RobotPoster({
   pathname,
   visible,
   reducedMotion = false,
+  animateFloat = false,
 }) {
   const [size, setSize] = useState(readScreenSize);
   const [mounted, setMounted] = useState(visible);
@@ -77,27 +78,31 @@ export default function RobotPoster({
   if (!mounted) return null;
 
   return (
-    <img
-      src={src}
-      srcSet={`${srcSm} 380w, ${src} ${meta.width}w`}
-      sizes={POSTER_SIZES}
-      alt=""
+    <div
       aria-hidden="true"
-      data-robot-poster="true"
-      width={meta.width}
-      height={meta.height}
-      fetchPriority="high"
-      decoding="async"
-      draggable={false}
       className="pointer-events-none absolute top-0 left-0 select-none will-change-transform"
       style={{
         width: `${box.width.toFixed(1)}px`,
         height: `${box.height.toFixed(1)}px`,
-        maxWidth: "none",
         transform: `translate3d(${box.left.toFixed(1)}px, ${box.top.toFixed(1)}px, 0)`,
         opacity: box.opacity,
         transition: reducedMotion ? "none" : "opacity 220ms ease",
       }}
-    />
+    >
+      <img
+        src={src}
+        srcSet={`${srcSm} 380w, ${src} ${meta.width}w`}
+        sizes={POSTER_SIZES}
+        alt=""
+        aria-hidden="true"
+        data-robot-poster="true"
+        width={meta.width}
+        height={meta.height}
+        fetchPriority="high"
+        decoding="async"
+        draggable={false}
+        className={`h-full w-full max-w-none ${animateFloat && !reducedMotion ? "robot-poster-float" : ""}`}
+      />
+    </div>
   );
 }

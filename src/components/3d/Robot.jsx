@@ -73,6 +73,7 @@ export default function Robot({
   isHome = false,
   reducedMotion = false,
   pointerRef = null,
+  pointerWeightRef = null,
   onReady = null,
   ...props
 }) {
@@ -107,10 +108,14 @@ export default function Robot({
   const opacityRef = React.useRef(targetOpacity)
   const lastAppliedOpacityRef = React.useRef(-1)
   const pointerRefHandle = React.useRef(pointerRef)
+  const pointerWeightHandle = React.useRef(pointerWeightRef)
 
   React.useEffect(() => {
     pointerRefHandle.current = pointerRef
   }, [pointerRef])
+  React.useEffect(() => {
+    pointerWeightHandle.current = pointerWeightRef
+  }, [pointerWeightRef])
 
   // Clone materials in a ref inside useLayoutEffect so originals stay untouched
   // and useFrame can damp opacity cleanly without mutating memoized render values.
@@ -237,20 +242,22 @@ export default function Robot({
       }
     }
 
-    // Turn noticeably toward the left-side "View projects" button on hover/focus
+    // Gradually ramp pointer tracking and secondary float so takeover never snaps the head or body.
+    const wakeWeight =
+      pointerWeightHandle.current !== null ? pointerWeightHandle.current.current : 1
     const ptr = pointerRefHandle.current?.current || state.pointer
-    let targetY = (ptr.x * Math.PI) / 5
-    let targetX = -(ptr.y * Math.PI) / 8
+    let targetY = ((ptr.x * Math.PI) / 5) * wakeWeight
+    let targetX = -((ptr.y * Math.PI) / 8) * wakeWeight
     if (isHomeRef.current && lookAtCtaRef.current) {
-      targetY = -0.58
-      targetX = 0.08
+      targetY = -0.58 * wakeWeight
+      targetX = 0.08 * wakeWeight
     }
 
     group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, targetY, damp)
     group.current.rotation.x = THREE.MathUtils.lerp(group.current.rotation.x, targetX, damp)
 
-    // Subtle breathing float (kept gentle so Scene.jsx flight & settle stay cohesive)
-    group.current.position.y = Math.sin(state.clock.elapsedTime * 0.9) * 0.05
+    // Subtle secondary breathing float phased smoothly from zero after handoff.
+    group.current.position.y = Math.sin(state.clock.elapsedTime * 0.9) * 0.05 * wakeWeight
   })
 
   return (

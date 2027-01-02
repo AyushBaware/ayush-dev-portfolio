@@ -119,6 +119,7 @@ export default function MainLayout() {
             pathname={location.pathname}
             visible={showPoster}
             reducedMotion={reducedMotion}
+            animateFloat={!reducedMotion && sceneState === "loading"}
           />
 
           {!skip3DForDataSaver && shouldLoad3D && sceneState !== "fallback" && (
