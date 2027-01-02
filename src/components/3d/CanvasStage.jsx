@@ -4,7 +4,11 @@ import * as THREE from "three";
 import { useTheme } from "../../context/ThemeContext";
 import CanvasErrorBoundary from "./CanvasErrorBoundary";
 import Scene from "./Scene";
-import { probeWebGLCapabilities } from "./qualityManager";
+import {
+  QUALITY_PRESETS,
+  detectInitialQuality,
+  probeWebGLCapabilities,
+} from "./qualityManager";
 
 const MAX_CONTEXT_LOSS_RETRIES = 2;
 const CONTEXT_RESTORE_TIMEOUT_MS = 4000;
@@ -40,10 +44,16 @@ export default function CanvasStage({
   const [isPhone, setIsPhone] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 640
   );
-  const [isLowCore] = useState(() => {
-    if (typeof navigator === "undefined") return false;
-    return (navigator.hardwareConcurrency || 8) <= 4;
-  });
+  const [initialQuality] = useState(() =>
+    detectInitialQuality({
+      reducedMotion,
+      isPhone: typeof window !== "undefined" && window.innerWidth < 640,
+      caps: webglCaps,
+    })
+  );
+  const [qualityTier, setQualityTier] = useState(initialQuality);
+  const activePreset = QUALITY_PRESETS[qualityTier] || QUALITY_PRESETS.medium;
+  const initialPreset = QUALITY_PRESETS[initialQuality] || QUALITY_PRESETS.medium;
 
   const canvasElRef = useRef(null);
   const rendererRef = useRef(null);
@@ -144,6 +154,8 @@ export default function CanvasStage({
   const handleCreated = useCallback(
     ({ gl }) => {
       rendererRef.current = gl;
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = true;
       const el = gl.domElement;
       if (canvasElRef.current && canvasElRef.current !== el) {
         canvasElRef.current.removeEventListener("webglcontextlost", handleContextLost);
@@ -159,12 +171,15 @@ export default function CanvasStage({
     [handleContextLost, handleContextRestored]
   );
 
+  const handleQualityChange = useCallback((nextTier) => {
+    if (QUALITY_PRESETS[nextTier]) {
+      setQualityTier(nextTier);
+    }
+  }, []);
+
   if (!webglSupported || permanentlyFailed) {
     return <StudioFallback />;
   }
-
-  // Cap DPR to keep GPU load low on HiDPI displays and phones.
-  const dpr = isPhone || isLowCore ? [1, 1] : [1, 1.5];
 
   return (
     <CanvasErrorBoundary
@@ -173,11 +188,11 @@ export default function CanvasStage({
     >
       <Canvas
         shadows="percentage"
-        dpr={dpr}
-        frameloop={tabHidden ? "never" : "always"}
+        dpr={[1, initialPreset.dprMax]}
+        frameloop={tabHidden ? "never" : "demand"}
         camera={{ position: [0, 0, 5], fov: 50, near: 0.1, far: 60 }}
         gl={{
-          antialias: !isPhone,
+          antialias: !isPhone && initialPreset.tier !== "low",
           powerPreference: isPhone ? "default" : "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: isDark ? 1.0 : 0.94,
@@ -191,7 +206,11 @@ export default function CanvasStage({
             onSceneReady={onSceneReady}
             restoreEpoch={restoreEpoch}
             reducedMotion={reducedMotion}
-            isPhone={isPhone}
+            tabHidden={tabHidden}
+            initialQualityTier={initialQuality}
+            qualityPreset={activePreset}
+            envResolution={initialPreset.envResolution}
+            onQualityChange={handleQualityChange}
           />
         </Suspense>
       </Canvas>

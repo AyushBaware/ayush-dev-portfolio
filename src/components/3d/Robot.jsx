@@ -72,6 +72,7 @@ export default function Robot({
   lookAtCta = false,
   isHome = false,
   reducedMotion = false,
+  pointerRef = null,
   onReady = null,
   ...props
 }) {
@@ -104,6 +105,12 @@ export default function Robot({
   }, [reducedMotion])
 
   const opacityRef = React.useRef(targetOpacity)
+  const lastAppliedOpacityRef = React.useRef(-1)
+  const pointerRefHandle = React.useRef(pointerRef)
+
+  React.useEffect(() => {
+    pointerRefHandle.current = pointerRef
+  }, [pointerRef])
 
   // Clone materials in a ref inside useLayoutEffect so originals stay untouched
   // and useFrame can damp opacity cleanly without mutating memoized render values.
@@ -194,9 +201,12 @@ export default function Robot({
     if (reducedMotionRef.current) {
       opacityRef.current = syncedOpacity !== null ? syncedOpacity : targetOpacityRef.current
       const dim = opacityRef.current
-      for (let i = 0; i < entries.length; i++) {
-        entries[i].clone.opacity = entries[i].baseOpacity * dim
-        entries[i].clone.depthWrite = dim > 0.65
+      if (Math.abs(lastAppliedOpacityRef.current - dim) > 0.001) {
+        lastAppliedOpacityRef.current = dim
+        for (let i = 0; i < entries.length; i++) {
+          entries[i].clone.opacity = entries[i].baseOpacity * dim
+          entries[i].clone.depthWrite = dim > 0.65
+        }
       }
       group.current.rotation.y = 0
       group.current.rotation.x = 0
@@ -204,7 +214,7 @@ export default function Robot({
       return
     }
 
-    const dt = Math.min(delta, 0.1)
+    const dt = Math.min(delta, 0.05)
     const damp = 1 - Math.exp(-5.0 * dt)
 
     // Sync opacity to Scene.jsx flight curve when provided; otherwise damp locally.
@@ -218,15 +228,19 @@ export default function Robot({
       )
     }
     const currentDim = opacityRef.current
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i]
-      entry.clone.opacity = entry.baseOpacity * currentDim
-      entry.clone.depthWrite = currentDim > 0.65
+    if (Math.abs(lastAppliedOpacityRef.current - currentDim) > 0.001) {
+      lastAppliedOpacityRef.current = currentDim
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i]
+        entry.clone.opacity = entry.baseOpacity * currentDim
+        entry.clone.depthWrite = currentDim > 0.65
+      }
     }
 
     // Turn noticeably toward the left-side "View projects" button on hover/focus
-    let targetY = (state.pointer.x * Math.PI) / 5
-    let targetX = -(state.pointer.y * Math.PI) / 8
+    const ptr = pointerRefHandle.current?.current || state.pointer
+    let targetY = (ptr.x * Math.PI) / 5
+    let targetX = -(ptr.y * Math.PI) / 8
     if (isHomeRef.current && lookAtCtaRef.current) {
       targetY = -0.58
       targetX = 0.08

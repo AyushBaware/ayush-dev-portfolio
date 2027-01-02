@@ -8,8 +8,10 @@ import { Environment, Lightformer, Sparkles } from "@react-three/drei";
 import {
   BASE_CAMERA_Z,
   computeRobotFraming,
+  getBreakpoint,
   getRouteKind,
 } from "../../lib/robotFraming";
+import { AdaptiveQualityController, QUALITY_PRESETS } from "./qualityManager";
 import Robot from "./Robot";
 
 const BASE_CAMERA_POS = new THREE.Vector3(0, 0, BASE_CAMERA_Z);
@@ -81,7 +83,11 @@ export default function Scene({
   onSceneReady,
   restoreEpoch = 0,
   reducedMotion = false,
-  isPhone = false,
+  tabHidden = false,
+  initialQualityTier = "high",
+  qualityPreset = QUALITY_PRESETS.high,
+  envResolution = 256,
+  onQualityChange,
 }) {
   const { theme } = useTheme();
   const { lookAtCta, projectAccent, projectScrollRef } = useStudio();
@@ -90,7 +96,8 @@ export default function Scene({
   const groupRef = useRef(null);
   const shadowRef = useRef(null);
   const accentLightRef = useRef(null);
-  const { viewport, gl, scene, camera } = useThree();
+  const keyLightRef = useRef(null);
+  const { viewport, invalidate } = useThree();
 
   const isDark = theme === "dark";
   const route = getRouteKind(path);
@@ -98,40 +105,180 @@ export default function Scene({
   const pathRef = useRef(path);
   const isDarkRef = useRef(isDark);
   const reducedMotionRef = useRef(reducedMotion);
+  const tabHiddenRef = useRef(tabHidden);
   const projectAccentRef = useRef(projectAccent);
-  const isPhoneRef = useRef(isPhone);
+  const presetRef = useRef(qualityPreset);
   const onSceneReadyRef = useRef(onSceneReady);
+  const onQualityChangeRef = useRef(onQualityChange);
+
   const robotMountedRef = useRef(false);
   const readyStateRef = useRef({ compiled: false, frames: 0, notified: false });
+  const qualityControllerRef = useRef(new AdaptiveQualityController(initialQualityTier));
+  const pointerRef = useRef({ x: 0, y: 0 });
+  const activeUntilRef = useRef(0);
+  const idleTimerRef = useRef(null);
+  const reducedFramesLeftRef = useRef(3);
+  const lastFrameWallMsRef = useRef(null);
+  const shadowFrameCounterRef = useRef(0);
+  const shadowDirtyRef = useRef(true);
+  const qualityDirtyRef = useRef(true);
+  const cachedFramingRef = useRef(null);
+  const resizeDirtyRef = useRef(true);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, []);
+
+  const wake = useCallback(
+    (durationMs = 1200, reducedFrames = 2) => {
+      if (tabHiddenRef.current) return;
+      clearIdleTimer();
+      const now = performance.now();
+      activeUntilRef.current = Math.max(activeUntilRef.current, now + durationMs);
+      reducedFramesLeftRef.current = Math.max(reducedFramesLeftRef.current, reducedFrames);
+      invalidate();
+    },
+    [clearIdleTimer, invalidate]
+  );
+
+  // Recompute cached framing only when path or viewport actually changes (never per frame).
+  const refreshFraming = useCallback(
+    (activePath, activeViewport) => {
+      const width = typeof window !== "undefined" ? window.innerWidth : 1280;
+      const height = typeof window !== "undefined" ? window.innerHeight : 720;
+      const framing = computeRobotFraming(activePath, activeViewport, width, height);
+      cachedFramingRef.current = framing;
+      resizeDirtyRef.current = false;
+      return framing;
+    },
+    []
+  );
 
   useEffect(() => {
     pathRef.current = path;
-  }, [path]);
+    resizeDirtyRef.current = true;
+    wake(2200, 3);
+  }, [path, wake]);
+
   useEffect(() => {
     isDarkRef.current = isDark;
-  }, [isDark]);
+    shadowDirtyRef.current = true;
+    wake(650, 3);
+  }, [isDark, wake]);
+
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
-  }, [reducedMotion]);
+    clearIdleTimer();
+    lastFrameWallMsRef.current = null;
+    qualityControllerRef.current.resetWindow();
+    wake(reducedMotion ? 100 : 800, 3);
+  }, [reducedMotion, clearIdleTimer, wake]);
+
+  useEffect(() => {
+    tabHiddenRef.current = tabHidden;
+    if (tabHidden) {
+      clearIdleTimer();
+      lastFrameWallMsRef.current = null;
+    } else {
+      qualityControllerRef.current.resetWindow();
+      lastFrameWallMsRef.current = null;
+      wake(500, 2);
+    }
+  }, [tabHidden, clearIdleTimer, wake]);
+
   useEffect(() => {
     projectAccentRef.current = projectAccent;
-  }, [projectAccent]);
+    wake(1100, 2);
+  }, [projectAccent, wake]);
+
   useEffect(() => {
-    isPhoneRef.current = isPhone;
-  }, [isPhone]);
+    wake(1100, 2);
+  }, [lookAtCta, wake]);
+
+  useEffect(() => {
+    presetRef.current = qualityPreset;
+    qualityDirtyRef.current = true;
+    shadowDirtyRef.current = Boolean(qualityPreset.shadowsEnabled);
+    if (keyLightRef.current) {
+      keyLightRef.current.castShadow = Boolean(qualityPreset.shadowsEnabled);
+      if (keyLightRef.current.shadow) {
+        const prevSize = keyLightRef.current.shadow.mapSize.x;
+        if (prevSize !== qualityPreset.shadowMapSize) {
+          keyLightRef.current.shadow.mapSize.set(
+            qualityPreset.shadowMapSize,
+            qualityPreset.shadowMapSize
+          );
+          if (keyLightRef.current.shadow.map) {
+            keyLightRef.current.shadow.map.dispose();
+            keyLightRef.current.shadow.map = null;
+          }
+        }
+      }
+    }
+    wake(400, 2);
+  }, [qualityPreset, wake]);
+
   useEffect(() => {
     onSceneReadyRef.current = onSceneReady;
   }, [onSceneReady]);
 
-  const handleRobotReady = useCallback(() => {
-    robotMountedRef.current = true;
-  }, []);
+  useEffect(() => {
+    onQualityChangeRef.current = onQualityChange;
+  }, [onQualityChange]);
 
   useEffect(() => {
     if (restoreEpoch > 0) {
       readyStateRef.current = { compiled: false, frames: 0, notified: false };
+      shadowDirtyRef.current = true;
+      qualityDirtyRef.current = true;
+      wake(1000, 3);
     }
-  }, [restoreEpoch]);
+  }, [restoreEpoch, wake]);
+
+  // Passive window listeners: restore pointer tracking under pointer-events-none canvas and wake active rendering.
+  useEffect(() => {
+    const onPointerMove = (e) => {
+      if (reducedMotionRef.current) return;
+      if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      pointerRef.current.x = (e.clientX / w) * 2 - 1;
+      pointerRef.current.y = -((e.clientY / h) * 2 - 1);
+      wake(1200, 1);
+    };
+
+    const onScroll = () => {
+      if (getRouteKind(pathRef.current) === "projects") {
+        wake(750, 2);
+      }
+    };
+
+    const onResize = () => {
+      resizeDirtyRef.current = true;
+      wake(700, 3);
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("orientationchange", onResize, { passive: true });
+
+    return () => {
+      clearIdleTimer();
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
+  }, [wake, clearIdleTimer]);
+
+  const handleRobotReady = useCallback(() => {
+    robotMountedRef.current = true;
+    wake(1000, 3);
+  }, [wake]);
 
   const shadowTexture = useMemo(() => createFloorShadowTexture(), []);
   useEffect(() => {
@@ -172,7 +319,6 @@ export default function Scene({
     turnOffset: 0,
     pitchOffset: 0,
     idleBlend: 1,
-    // Reduced-motion fade-out -> instant reposition -> fade-in state
     rmPhase: "idle",
     rmElapsed: 0,
     rmRoute: null,
@@ -183,7 +329,7 @@ export default function Scene({
   useLayoutEffect(() => {
     if (initializedRef.current || !groupRef.current) return;
     initializedRef.current = true;
-    const initial = computeRobotFraming(pathRef.current, viewport);
+    const initial = refreshFraming(pathRef.current, viewport);
     const initialRoute = getRouteKind(pathRef.current);
     const f = flightRef.current;
 
@@ -210,25 +356,50 @@ export default function Scene({
       );
       shadowRef.current.scale.setScalar(f.currScale * 2.55);
     }
-  }, [viewport]);
+    invalidate();
+  }, [viewport, refreshFraming, invalidate]);
 
-  const targetOpacity = computeRobotFraming(path, viewport).opacity;
+  const targetOpacity = useMemo(() => {
+    const width = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const height = typeof window !== "undefined" ? window.innerHeight : 720;
+    return computeRobotFraming(path, viewport, width, height).opacity;
+  }, [path, viewport]);
 
   const _tmpPos = useRef(new THREE.Vector3());
   const _tmpCamTarget = useRef(new THREE.Vector3());
   const _tmpAccentColor = useRef(new THREE.Color());
 
   useFrame((state, delta) => {
-    if (!groupRef.current) return;
+    if (!groupRef.current || tabHiddenRef.current) return;
+
+    const nowMs = performance.now();
+    const wallDeltaMs =
+      lastFrameWallMsRef.current !== null ? nowMs - lastFrameWallMsRef.current : null;
+    lastFrameWallMsRef.current = nowMs;
+
+    // Apply pending renderer quality changes atomically inside the frame loop.
+    const preset = presetRef.current;
+    if (qualityDirtyRef.current) {
+      qualityDirtyRef.current = false;
+      const targetDpr = Math.min(window.devicePixelRatio || 1, preset.dprMax);
+      if (Math.abs(state.gl.getPixelRatio() - targetDpr) > 0.01) {
+        state.gl.setPixelRatio(targetDpr);
+      }
+      state.gl.shadowMap.autoUpdate = false;
+      state.gl.shadowMap.enabled = Boolean(preset.shadowsEnabled);
+    }
 
     // Verify model readiness, compile shaders once, and wait for 2 painted frames before crossfade.
     if (robotMountedRef.current && !readyStateRef.current.notified) {
       if (!readyStateRef.current.compiled) {
         readyStateRef.current.compiled = true;
         try {
-          gl.compile(scene, camera);
+          state.gl.compile(state.scene, state.camera);
         } catch {
           // continue rendering normally if precompile throws on quirky driver
+        }
+        if (state.gl.shadowMap?.enabled) {
+          state.gl.shadowMap.needsUpdate = true;
         }
       } else {
         readyStateRef.current.frames += 1;
@@ -241,16 +412,21 @@ export default function Scene({
 
     const activePath = pathRef.current;
     const activeRoute = getRouteKind(activePath);
-    const target = computeRobotFraming(activePath, state.viewport);
+    const target =
+      !cachedFramingRef.current || resizeDirtyRef.current
+        ? refreshFraming(activePath, state.viewport)
+        : cachedFramingRef.current;
+
     _tmpPos.current.set(target.pos[0], target.pos[1], target.pos[2]);
 
     const dt = Math.min(delta, 0.05);
     const damp = 1 - Math.exp(-5.5 * dt);
     const f = flightRef.current;
+    const isPhoneWidth =
+      typeof window !== "undefined" && getBreakpoint(window.innerWidth) === "phone";
     let currentLift = 0;
 
     if (reducedMotionRef.current) {
-      // Reduced motion: simple fade-out at old spot -> snap while hidden -> fade-in at new spot
       if (f.rmRoute !== activeRoute && f.rmPhase !== "out") {
         f.rmPhase = "out";
         f.rmElapsed = 0;
@@ -305,7 +481,6 @@ export default function Scene({
       state.camera.position.copy(BASE_CAMERA_POS);
       state.camera.lookAt(0, 0, 0);
     } else {
-      // Detect route transition and start (or smoothly retarget mid-flight) a 1.45-1.78s curved flight
       if (f.route !== activeRoute) {
         f.startPos.copy(f.currPos);
         f.startVelPos.copy(f.currVelPos);
@@ -336,14 +511,20 @@ export default function Scene({
         f.elapsed = 0;
         f.duration = duration;
 
-        // Gentle curved path: slight lift + subtle depth arc + small lateral sway on vertical hops
-        const liftCap = isPhoneRef.current ? 0.3 : 0.5;
+        const liftCap = isPhoneWidth ? 0.3 : 0.5;
         f.arcLiftY = THREE.MathUtils.clamp(dist * 0.16 + 0.1, 0.16, liftCap);
-        f.arcDepthZ = -THREE.MathUtils.clamp(dist * 0.12, 0.08, isPhoneRef.current ? 0.22 : 0.38);
+        f.arcDepthZ = -THREE.MathUtils.clamp(
+          dist * 0.12,
+          0.08,
+          isPhoneWidth ? 0.22 : 0.38
+        );
 
         if (Math.abs(dx) < 0.35) {
-          const swaySign = activeRoute === "skills" || activeRoute === "contact" ? -1 : 1;
-          f.arcSideX = swaySign * THREE.MathUtils.clamp(dist * 0.22 + 0.1, 0.12, isPhoneRef.current ? 0.24 : 0.38);
+          const swaySign =
+            activeRoute === "skills" || activeRoute === "contact" ? -1 : 1;
+          f.arcSideX =
+            swaySign *
+            THREE.MathUtils.clamp(dist * 0.22 + 0.1, 0.12, isPhoneWidth ? 0.24 : 0.38);
         } else {
           f.arcSideX = 0;
         }
@@ -354,7 +535,6 @@ export default function Scene({
         const T = f.duration;
         const u = Math.min(f.elapsed / T, 1);
 
-        // C1-continuous Cubic Hermite base path (start pos & vel preserved on mid-flight clicks)
         const baseX = hermiteValue(f.startPos.x, f.startVelPos.x, _tmpPos.current.x, T, u);
         const baseY = hermiteValue(f.startPos.y, f.startVelPos.y, _tmpPos.current.y, T, u);
         const baseZ = hermiteValue(f.startPos.z, f.startVelPos.z, _tmpPos.current.z, T, u);
@@ -363,7 +543,6 @@ export default function Scene({
         const baseVy = hermiteVelocity(f.startPos.y, f.startVelPos.y, _tmpPos.current.y, T, u);
         const baseVz = hermiteVelocity(f.startPos.z, f.startVelPos.z, _tmpPos.current.z, T, u);
 
-        // Smooth bell curve sin^2(pi*u): zero value and zero slope at both ends
         const s = Math.sin(Math.PI * u);
         const arc = s * s;
         const dArc = (Math.PI / T) * Math.sin(2 * Math.PI * u);
@@ -380,7 +559,6 @@ export default function Scene({
           baseVz + f.arcDepthZ * dArc
         );
 
-        // Scale, base rotation, and opacity travel in lockstep with the exact same flight curve
         f.currScale = hermiteValue(f.startScale, f.startVelScale, target.scale, T, u);
         f.currVelScale = hermiteVelocity(f.startScale, f.startVelScale, target.scale, T, u);
 
@@ -400,7 +578,6 @@ export default function Scene({
           u
         );
 
-        // Fade idle floating out smoothly on takeoff and back in gently on landing
         const takeoffFade = 1 - THREE.MathUtils.smoothstep(u, 0.0, 0.22);
         const landFade = THREE.MathUtils.smoothstep(u, 0.65, 1.0);
         f.idleBlend = Math.max(f.startIdleBlend * takeoffFade, landFade);
@@ -414,7 +591,6 @@ export default function Scene({
           f.idleBlend = 1;
         }
       } else {
-        // Resting / window resize tracking: crisp without launching a full route flight
         const resizeDamp = 1 - Math.exp(-8 * dt);
         f.currPos.lerp(_tmpPos.current, resizeDamp);
         f.currScale = THREE.MathUtils.lerp(f.currScale, target.scale, resizeDamp);
@@ -427,7 +603,6 @@ export default function Scene({
         f.idleBlend = THREE.MathUtils.lerp(f.idleBlend, 1, 1 - Math.exp(-3.5 * dt));
       }
 
-      // Bank (roll Z), turn toward travel heading (Y), and tiny pitch (X) driven by velocity
       const normX = Math.tanh(f.currVelPos.x / 2.2);
       const normY = Math.tanh(f.currVelPos.y / 2.4);
       const targetBank = -normX * 0.16;
@@ -439,7 +614,6 @@ export default function Scene({
       f.turnOffset = THREE.MathUtils.lerp(f.turnOffset, targetTurn, attitudeDamp);
       f.pitchOffset = THREE.MathUtils.lerp(f.pitchOffset, targetPitch, attitudeDamp);
 
-      // Gentle idle floating blended softly back in after landing
       const t = state.clock.elapsedTime;
       const idleBobY = Math.sin(t * 1.1) * 0.075 * f.idleBlend;
       const idleRoll = Math.sin(t * 0.72) * 0.015 * f.idleBlend;
@@ -456,7 +630,6 @@ export default function Scene({
         f.bank + idleRoll
       );
 
-      // Gentle scroll-linked camera movement on Projects
       const scrollP =
         activeRoute === "projects"
           ? THREE.MathUtils.clamp(projectScrollRef.current || 0, 0, 1)
@@ -471,7 +644,6 @@ export default function Scene({
       state.camera.lookAt(0, 0, 0);
     }
 
-    // Keep soft floor shadow grounded on the flight floor plane and soften it during lift
     if (shadowRef.current) {
       const s = f.currScale;
       const floorY = f.currPos.y - currentLift - 0.04 * s;
@@ -484,7 +656,6 @@ export default function Scene({
         baseAlpha * flightOpacityRef.current * liftFade;
     }
 
-    // Smoothly shift accent rim light across Projects (calmer cyan everywhere else)
     if (accentLightRef.current) {
       const desiredHex =
         activeRoute === "projects" && projectAccentRef.current
@@ -517,22 +688,71 @@ export default function Scene({
         ? targetIntensity
         : THREE.MathUtils.lerp(accentLightRef.current.intensity, targetIntensity, damp);
     }
+
+    // Demand-mode scheduling: full refresh when active, calm throttled cadence when idle, 0 FPS under reduced motion.
+    const isInitializing = !readyStateRef.current.notified;
+    const isActive =
+      isInitializing ||
+      f.active ||
+      f.rmPhase !== "idle" ||
+      nowMs < activeUntilRef.current;
+
+    // Update shadow map only when enabled and dirty or actively animating (saves ~50 draw calls/frame while idle).
+    if (preset.shadowsEnabled && state.gl.shadowMap.enabled) {
+      if (shadowDirtyRef.current) {
+        shadowDirtyRef.current = false;
+        shadowFrameCounterRef.current = 0;
+        state.gl.shadowMap.needsUpdate = true;
+      } else if (isActive && preset.shadowUpdateEvery > 0) {
+        shadowFrameCounterRef.current += 1;
+        if (shadowFrameCounterRef.current >= preset.shadowUpdateEvery) {
+          shadowFrameCounterRef.current = 0;
+          state.gl.shadowMap.needsUpdate = true;
+        }
+      }
+    }
+
+    // Sample active-mode frame duration for adaptive quality controller with hysteresis.
+    if (
+      !isInitializing &&
+      isActive &&
+      !reducedMotionRef.current &&
+      wallDeltaMs !== null
+    ) {
+      const nextTier = qualityControllerRef.current.recordFrame(wallDeltaMs);
+      if (nextTier) {
+        onQualityChangeRef.current?.(nextTier);
+      }
+    }
+
+    clearIdleTimer();
+    if (reducedMotionRef.current) {
+      if (isInitializing || f.rmPhase !== "idle" || reducedFramesLeftRef.current > 0) {
+        reducedFramesLeftRef.current = Math.max(0, reducedFramesLeftRef.current - 1);
+        invalidate();
+      }
+    } else if (isActive) {
+      invalidate();
+    } else {
+      const idleDelayMs = Math.max(33, Math.round(1000 / (preset.idleFps || 20)));
+      idleTimerRef.current = window.setTimeout(() => {
+        idleTimerRef.current = null;
+        if (!tabHiddenRef.current) {
+          invalidate();
+        }
+      }, idleDelayMs);
+    }
   });
 
-  const sparkleCount = isPhone
-    ? route === "home"
-      ? 10
-      : 6
-    : route === "home"
-      ? 24
-      : 12;
+  const sparkleCount =
+    route === "home" ? qualityPreset.sparklesHome : qualityPreset.sparklesSub;
 
   return (
     <>
       <fog attach="fog" args={[isDark ? "#070b12" : "#e9edf2", 9.5, 26]} />
 
-      {/* Procedural studio softbox environment (baked once, zero external HDR requests) */}
-      <Environment resolution={isPhone ? 128 : 256} frames={1} environmentIntensity={0.45}>
+      {/* Procedural studio softbox environment (baked once at initial tier resolution) */}
+      <Environment resolution={envResolution} frames={1} environmentIntensity={0.45}>
         <Lightformer
           form="rect"
           intensity={2.0}
@@ -568,11 +788,12 @@ export default function Scene({
         ]}
       />
       <directionalLight
+        ref={keyLightRef}
         position={[5, 8, 6]}
         intensity={isDark ? 1.85 : 2.15}
         color={isDark ? "#e6f2ff" : "#fffaf5"}
-        castShadow
-        shadow-mapSize={isPhone ? [512, 512] : [1024, 1024]}
+        castShadow={qualityPreset.shadowsEnabled}
+        shadow-mapSize={[qualityPreset.shadowMapSize, qualityPreset.shadowMapSize]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-radius={4}
@@ -591,15 +812,17 @@ export default function Scene({
         color={isDark ? "#22d3ee" : "#0e7490"}
       />
 
-      {/* Sparse calm ambient studio dust (heavily reduced on phones, frozen for reduced motion) */}
-      <Sparkles
-        count={sparkleCount}
-        scale={9}
-        size={1.4}
-        speed={reducedMotion ? 0 : isPhone ? 0.14 : 0.22}
-        opacity={isDark ? 0.2 : 0.26}
-        color={isDark ? "#67e8f9" : "#0e7490"}
-      />
+      {/* Sparse calm ambient studio dust (scales with quality tier, frozen for reduced motion) */}
+      {sparkleCount > 0 && (
+        <Sparkles
+          count={sparkleCount}
+          scale={9}
+          size={1.4}
+          speed={reducedMotion ? 0 : qualityPreset.tier === "low" ? 0.14 : 0.22}
+          opacity={isDark ? 0.2 : 0.26}
+          color={isDark ? "#67e8f9" : "#0e7490"}
+        />
+      )}
 
       {/* Soft grounded floor shadow disc tracking the robot and softening during flight lift */}
       {shadowTexture && (
@@ -627,6 +850,7 @@ export default function Scene({
           lookAtCta={lookAtCta}
           isHome={route === "home"}
           reducedMotion={reducedMotion}
+          pointerRef={pointerRef}
           onReady={handleRobotReady}
         />
       </group>
