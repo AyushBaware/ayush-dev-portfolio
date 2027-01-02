@@ -247,9 +247,9 @@ export default function Projects() {
     if (!isPhone || slug || !prevSlug) return undefined;
 
     const restoreId =
-      location.state?.restoreFocusId ||
       lastMobileStateRef.current.openerId ||
-      prevSlug;
+      prevSlug ||
+      location.state?.restoreFocusId;
     const restoreScrollY =
       typeof location.state?.restoreScrollY === "number"
         ? location.state.restoreScrollY
@@ -265,6 +265,7 @@ export default function Projects() {
           card.focus({ preventScroll: true });
         }
       }
+      lastMobileStateRef.current.openerId = null;
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [isPhone, slug, location.state]);
