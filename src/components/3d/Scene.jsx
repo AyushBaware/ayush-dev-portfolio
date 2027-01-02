@@ -79,6 +79,7 @@ function createFloorShadowTexture() {
 
 export default function Scene({
   onSceneReady,
+  restoreEpoch = 0,
   reducedMotion = false,
   isPhone = false,
 }) {
@@ -125,6 +126,12 @@ export default function Scene({
   const handleRobotReady = useCallback(() => {
     robotMountedRef.current = true;
   }, []);
+
+  useEffect(() => {
+    if (restoreEpoch > 0) {
+      readyStateRef.current = { compiled: false, frames: 0, notified: false };
+    }
+  }, [restoreEpoch]);
 
   const shadowTexture = useMemo(() => createFloorShadowTexture(), []);
   useEffect(() => {

@@ -6,6 +6,9 @@ import CanvasErrorBoundary from "./CanvasErrorBoundary";
 import Scene from "./Scene";
 import { probeWebGLCapabilities } from "./qualityManager";
 
+const MAX_CONTEXT_LOSS_RETRIES = 2;
+const CONTEXT_RESTORE_TIMEOUT_MS = 4000;
+
 function StudioFallback() {
   // MainLayout renders the aligned theme-matched RobotPoster underneath whenever fallback is active.
   return null;
@@ -22,7 +25,8 @@ export default function CanvasStage({
 
   const [webglCaps] = useState(() => probeWebGLCapabilities());
   const webglSupported = webglCaps.supported;
-  const [contextLost, setContextLost] = useState(false);
+  const [permanentlyFailed, setPermanentlyFailed] = useState(false);
+  const [restoreEpoch, setRestoreEpoch] = useState(0);
   const [tabHidden, setTabHidden] = useState(
     () => typeof document !== "undefined" && document.hidden
   );
@@ -43,6 +47,17 @@ export default function CanvasStage({
 
   const canvasElRef = useRef(null);
   const rendererRef = useRef(null);
+  const lossCountRef = useRef(0);
+  const restoreTimerRef = useRef(null);
+  const onFallbackRef = useRef(onFallback);
+  const onScenePendingRef = useRef(onScenePending);
+
+  useEffect(() => {
+    onFallbackRef.current = onFallback;
+  }, [onFallback]);
+  useEffect(() => {
+    onScenePendingRef.current = onScenePending;
+  }, [onScenePending]);
 
   useEffect(() => {
     if (rendererRef.current) {
@@ -77,28 +92,54 @@ export default function CanvasStage({
     return () => mql.removeEventListener("change", onChange);
   }, []);
 
+  const clearRestoreTimer = useCallback(() => {
+    if (restoreTimerRef.current !== null) {
+      window.clearTimeout(restoreTimerRef.current);
+      restoreTimerRef.current = null;
+    }
+  }, []);
+
+  const failPermanently = useCallback(() => {
+    clearRestoreTimer();
+    setPermanentlyFailed(true);
+    onFallbackRef.current?.();
+  }, [clearRestoreTimer]);
+
   const handleContextLost = useCallback(
     (event) => {
       event.preventDefault();
-      setContextLost(true);
-      onFallback?.();
+      lossCountRef.current += 1;
+      // Show poster immediately while keeping <Canvas> mounted for bounded restoration.
+      onScenePendingRef.current?.();
+      clearRestoreTimer();
+
+      if (lossCountRef.current > MAX_CONTEXT_LOSS_RETRIES) {
+        failPermanently();
+        return;
+      }
+
+      restoreTimerRef.current = window.setTimeout(() => {
+        failPermanently();
+      }, CONTEXT_RESTORE_TIMEOUT_MS);
     },
-    [onFallback]
+    [clearRestoreTimer, failPermanently]
   );
 
   const handleContextRestored = useCallback(() => {
-    setContextLost(false);
-  }, []);
+    clearRestoreTimer();
+    setRestoreEpoch((prev) => prev + 1);
+  }, [clearRestoreTimer]);
 
   useEffect(() => {
     return () => {
+      clearRestoreTimer();
       const el = canvasElRef.current;
       if (el) {
         el.removeEventListener("webglcontextlost", handleContextLost);
         el.removeEventListener("webglcontextrestored", handleContextRestored);
       }
     };
-  }, [handleContextLost, handleContextRestored]);
+  }, [clearRestoreTimer, handleContextLost, handleContextRestored]);
 
   const handleCreated = useCallback(
     ({ gl }) => {
@@ -118,7 +159,7 @@ export default function CanvasStage({
     [handleContextLost, handleContextRestored]
   );
 
-  if (!webglSupported || contextLost) {
+  if (!webglSupported || permanentlyFailed) {
     return <StudioFallback />;
   }
 
@@ -127,11 +168,11 @@ export default function CanvasStage({
 
   return (
     <CanvasErrorBoundary
-      onError={onFallback}
+      onError={failPermanently}
       fallback={<StudioFallback />}
     >
       <Canvas
-        shadows="soft"
+        shadows="percentage"
         dpr={dpr}
         frameloop={tabHidden ? "never" : "always"}
         camera={{ position: [0, 0, 5], fov: 50, near: 0.1, far: 60 }}
@@ -141,13 +182,14 @@ export default function CanvasStage({
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: isDark ? 1.0 : 0.94,
           alpha: true,
+          failIfMajorPerformanceCaveat: false,
         }}
         onCreated={handleCreated}
       >
         <Suspense fallback={null}>
           <Scene
             onSceneReady={onSceneReady}
-            onScenePending={onScenePending}
+            restoreEpoch={restoreEpoch}
             reducedMotion={reducedMotion}
             isPhone={isPhone}
           />
