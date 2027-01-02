@@ -59,6 +59,7 @@ export default function CanvasStage({
   const rendererRef = useRef(null);
   const lossCountRef = useRef(0);
   const restoreTimerRef = useRef(null);
+  const dracoErrorReportedRef = useRef(false);
   const onFallbackRef = useRef(onFallback);
   const onScenePendingRef = useRef(onScenePending);
 
@@ -150,6 +151,42 @@ export default function CanvasStage({
       }
     };
   }, [clearRestoreTimer, handleContextLost, handleContextRestored]);
+
+  // DRACOLoader can reject outside React's ErrorBoundary when decoder assets fail to fetch.
+  useEffect(() => {
+    if (!webglSupported || permanentlyFailed) return undefined;
+
+    const onUnhandledRejection = (event) => {
+      const reason = event?.reason;
+      const msg = [
+        reason?.message,
+        reason?.stack,
+        reason?.target?.src,
+        reason?.target?.responseURL,
+        typeof reason === "string" ? reason : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      // Three.js DRACOLoader emits generic TypeError('Failed to fetch') or ProgressEvent when
+      // /draco/* assets fail, so also match vendor-three rejections before scene initialization.
+      const is3DFetchFailure =
+        /draco|robot_playground/i.test(msg) ||
+        (/failed to fetch|networkerror|progressevent/i.test(msg) &&
+          /vendor-three|three/i.test(msg));
+      if (!is3DFetchFailure) return;
+      event.preventDefault();
+      if (!dracoErrorReportedRef.current) {
+        dracoErrorReportedRef.current = true;
+        if (typeof console !== "undefined" && typeof console.warn === "function") {
+          console.warn("[3d] Falling back to static poster: decoder or model asset failed.");
+        }
+        failPermanently();
+      }
+    };
+
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
+    return () => window.removeEventListener("unhandledrejection", onUnhandledRejection);
+  }, [webglSupported, permanentlyFailed, failPermanently]);
 
   const handleCreated = useCallback(
     ({ gl }) => {
