@@ -35,10 +35,45 @@ export default function MainLayout() {
   const reducedMotion = useReducedMotionPreference();
 
   const [skip3DForDataSaver] = useState(() => shouldSkip3DForDataSaver());
+  const [shouldLoad3D, setShouldLoad3D] = useState(false);
   // "loading" | "ready" | "fallback"
   const [sceneState, setSceneState] = useState(() =>
     shouldSkip3DForDataSaver() ? "fallback" : "loading"
   );
+
+  // Let initial hero text and active-theme poster paint before starting heavy 3D chunk work.
+  useEffect(() => {
+    if (skip3DForDataSaver) return undefined;
+    let cancelled = false;
+    let idleId = null;
+    let timerId = null;
+    let innerRaf = null;
+
+    const start3D = () => {
+      if (!cancelled) setShouldLoad3D(true);
+    };
+
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        if (typeof window.requestIdleCallback === "function") {
+          idleId = window.requestIdleCallback(start3D, { timeout: 250 });
+        } else {
+          timerId = window.setTimeout(start3D, 0);
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf !== null) window.cancelAnimationFrame(innerRaf);
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [skip3DForDataSaver]);
 
   const handleSceneReady = useCallback(() => {
     setSceneState("ready");
@@ -86,13 +121,13 @@ export default function MainLayout() {
             reducedMotion={reducedMotion}
           />
 
-          {!skip3DForDataSaver && sceneState !== "fallback" && (
+          {!skip3DForDataSaver && shouldLoad3D && sceneState !== "fallback" && (
             <div
               data-canvas-ready={canvasReady ? "true" : "false"}
               className="absolute inset-0 h-full w-full"
               style={{
                 opacity: canvasReady ? 1 : 0,
-                transition: reducedMotion ? "none" : "opacity 260ms ease",
+                transition: reducedMotion ? "none" : "opacity 340ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             >
               <CanvasErrorBoundary onError={handleCanvasFallback} fallback={null}>

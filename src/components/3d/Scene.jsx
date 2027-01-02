@@ -11,7 +11,11 @@ import {
   getBreakpoint,
   getRouteKind,
 } from "../../lib/robotFraming";
-import { AdaptiveQualityController, QUALITY_PRESETS } from "./qualityManager";
+import {
+  AdaptiveQualityController,
+  QUALITY_PRESETS,
+  yieldToMain,
+} from "./qualityManager";
 import Robot from "./Robot";
 
 const BASE_CAMERA_POS = new THREE.Vector3(0, 0, BASE_CAMERA_Z);
@@ -112,7 +116,14 @@ export default function Scene({
   const onQualityChangeRef = useRef(onQualityChange);
 
   const robotMountedRef = useRef(false);
-  const readyStateRef = useRef({ compiled: false, frames: 0, notified: false });
+  const mountedRef = useRef(true);
+  const compileTokenRef = useRef(0);
+  const readyStateRef = useRef({
+    compiling: false,
+    compiled: false,
+    frames: 0,
+    notified: false,
+  });
   const qualityControllerRef = useRef(new AdaptiveQualityController(initialQualityTier));
   const pointerRef = useRef({ x: 0, y: 0 });
   const activeUntilRef = useRef(0);
@@ -230,8 +241,22 @@ export default function Scene({
   }, [onQualityChange]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      compileTokenRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
     if (restoreEpoch > 0) {
-      readyStateRef.current = { compiled: false, frames: 0, notified: false };
+      compileTokenRef.current += 1;
+      readyStateRef.current = {
+        compiling: false,
+        compiled: false,
+        frames: 0,
+        notified: false,
+      };
       shadowDirtyRef.current = true;
       qualityDirtyRef.current = true;
       wake(1000, 3);
@@ -389,24 +414,52 @@ export default function Scene({
       state.gl.shadowMap.enabled = Boolean(preset.shadowsEnabled);
     }
 
-    // Verify model readiness, compile shaders once, and wait for 2 painted frames before crossfade.
+    // Verify model readiness, yield and compile shaders asynchronously when supported,
+    // then wait for 2 painted frames before signaling poster-to-live crossfade.
     if (robotMountedRef.current && !readyStateRef.current.notified) {
-      if (!readyStateRef.current.compiled) {
-        readyStateRef.current.compiled = true;
-        try {
-          state.gl.compile(state.scene, state.camera);
-        } catch {
-          // continue rendering normally if precompile throws on quirky driver
-        }
-        if (state.gl.shadowMap?.enabled) {
-          state.gl.shadowMap.needsUpdate = true;
-        }
-      } else {
-        readyStateRef.current.frames += 1;
-        if (readyStateRef.current.frames >= 2) {
-          readyStateRef.current.notified = true;
-          onSceneReadyRef.current?.();
-        }
+      const rs = readyStateRef.current;
+      if (rs.compiling) {
+        return;
+      }
+      if (!rs.compiled) {
+        rs.compiling = true;
+        const token = ++compileTokenRef.current;
+        const { gl: renderer, scene: threeScene, camera: threeCamera } = state;
+
+        const finishCompile = () => {
+          if (!mountedRef.current || compileTokenRef.current !== token) return;
+          rs.compiling = false;
+          rs.compiled = true;
+          if (preset.shadowsEnabled) {
+            shadowDirtyRef.current = true;
+          }
+          wake(900, 3);
+        };
+
+        yieldToMain()
+          .then(() => {
+            if (!mountedRef.current || compileTokenRef.current !== token) return null;
+            if (typeof renderer.compileAsync === "function") {
+              return renderer.compileAsync(threeScene, threeCamera);
+            }
+            renderer.compile(threeScene, threeCamera);
+            return null;
+          })
+          .catch(() => {
+            if (!mountedRef.current || compileTokenRef.current !== token) return;
+            try {
+              renderer.compile(threeScene, threeCamera);
+            } catch {
+              // continue rendering normally if precompile fails on a quirky driver
+            }
+          })
+          .finally(finishCompile);
+        return;
+      }
+      rs.frames += 1;
+      if (rs.frames >= 2) {
+        rs.notified = true;
+        onSceneReadyRef.current?.();
       }
     }
 

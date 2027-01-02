@@ -9,7 +9,7 @@ export const QUALITY_PRESETS = {
     dprMax: 1,
     shadowsEnabled: false,
     shadowMapSize: 512,
-    sparklesHome: 6,
+    sparklesHome: 0,
     sparklesSub: 0,
     envResolution: 128,
     idleFps: 12,
@@ -99,6 +99,22 @@ export function shouldSkip3DForDataSaver() {
   if (typeof navigator === "undefined") return false;
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   return Boolean(conn && conn.saveData);
+}
+
+/**
+ * Yields control back to the browser main thread between heavy initialization steps.
+ */
+export function yieldToMain() {
+  if (
+    typeof globalThis !== "undefined" &&
+    globalThis.scheduler &&
+    typeof globalThis.scheduler.yield === "function"
+  ) {
+    return globalThis.scheduler.yield();
+  }
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 0);
+  });
 }
 
 /**
