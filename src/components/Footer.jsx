@@ -33,7 +33,7 @@ export default function Footer() {
             © {new Date().getFullYear()}{" "}
             <span className="font-medium text-[var(--text)]">Ayush Baware</span>
           </p>
-          <p className="text-[11px] leading-snug text-[var(--text-subtle)]/75">
+          <p className="text-[11px] leading-snug text-[var(--text-subtle)]">
             3D model:{" "}
             <a
               href="https://sketchfab.com/3d-models/robot-playground-59fc99d8dcb146f3a6c16dbbcc4680da"
