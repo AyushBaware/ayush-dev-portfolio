@@ -76,6 +76,47 @@ export default function MainLayout() {
     };
   }, [skip3DForDataSaver]);
 
+  // Attach before CanvasStage (and its module-level useGLTF.preload) evaluates so early
+  // DRACOLoader fetch rejections never race ahead of CanvasStage's useEffect or flood console.
+  useEffect(() => {
+    if (!shouldLoad3D || skip3DForDataSaver || sceneState !== "loading") return undefined;
+    let reported = false;
+    const vendorThreePrefix = `${window.location.origin}/assets/vendor-three-`;
+
+    const onUnhandledRejection = (event) => {
+      const reason = event?.reason;
+      const targetUrl = String(
+        reason?.target?.src || reason?.target?.responseURL || ""
+      );
+      const message = String(reason?.message || (typeof reason === "string" ? reason : ""));
+      const stack = String(reason?.stack || "");
+      const combined = `${message} ${targetUrl}`;
+
+      const matchesSceneAsset =
+        /draco_decoder|draco_wasm_wrapper|\/draco\/|robot_playground-transformed\.glb|DRACOLoader|_loadLibrary/i.test(
+          `${combined} ${stack}`
+        ) ||
+        (reason instanceof Event && /\/draco\/|robot_playground/i.test(targetUrl));
+
+      const isVendorThreeStartupFetch =
+        /failed to fetch|networkerror/i.test(message) &&
+        stack.includes(vendorThreePrefix);
+
+      if (!matchesSceneAsset && !isVendorThreeStartupFetch) return;
+      event.preventDefault();
+      if (!reported) {
+        reported = true;
+        if (typeof console !== "undefined" && typeof console.warn === "function") {
+          console.warn("[3d] Falling back to static poster: decoder or model asset failed.");
+        }
+        setSceneState("fallback");
+      }
+    };
+
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
+    return () => window.removeEventListener("unhandledrejection", onUnhandledRejection);
+  }, [shouldLoad3D, skip3DForDataSaver, sceneState]);
+
   const handleSceneReady = useCallback(() => {
     setSceneState("ready");
   }, []);

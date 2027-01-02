@@ -59,8 +59,6 @@ export default function CanvasStage({
   const rendererRef = useRef(null);
   const lossCountRef = useRef(0);
   const restoreTimerRef = useRef(null);
-  const dracoErrorReportedRef = useRef(false);
-  const sceneReadyRef = useRef(false);
   const onFallbackRef = useRef(onFallback);
   const onScenePendingRef = useRef(onScenePending);
   const onSceneReadyRef = useRef(onSceneReady);
@@ -70,7 +68,6 @@ export default function CanvasStage({
   }, [onSceneReady]);
 
   const handleSceneReady = useCallback(() => {
-    sceneReadyRef.current = true;
     onSceneReadyRef.current?.();
   }, []);
 
@@ -149,7 +146,6 @@ export default function CanvasStage({
 
   const handleContextRestored = useCallback(() => {
     clearRestoreTimer();
-    sceneReadyRef.current = false;
     setRestoreEpoch((prev) => prev + 1);
   }, [clearRestoreTimer]);
 
@@ -163,50 +159,6 @@ export default function CanvasStage({
       }
     };
   }, [clearRestoreTimer, handleContextLost, handleContextRestored]);
-
-  // Narrowly guard DRACOLoader / model asset rejections while the initial scene is loading.
-  // Removed once the live scene reports ready so unrelated app rejections are never masked.
-  useEffect(() => {
-    if (!webglSupported || permanentlyFailed) return undefined;
-
-    const onUnhandledRejection = (event) => {
-      if (sceneReadyRef.current) return;
-      const reason = event?.reason;
-      const targetUrl = String(
-        reason?.target?.src || reason?.target?.responseURL || ""
-      );
-      const message = String(reason?.message || (typeof reason === "string" ? reason : ""));
-      const stack = String(reason?.stack || "");
-      const combined = `${message} ${targetUrl}`;
-
-      const matchesSceneAsset =
-        /draco_decoder|draco_wasm_wrapper|\/draco\/|robot_playground-transformed\.glb|DRACOLoader/i.test(
-          combined
-        ) ||
-        (/\/draco\/|robot_playground/i.test(stack)) ||
-        (reason instanceof Event && /\/draco\/|robot_playground/i.test(targetUrl));
-
-      // In minified production builds, DRACOLoader emits a bare TypeError("Failed to fetch")
-      // whose stack points to our isolated same-origin vendor-three bundle while loading.
-      const vendorThreeOriginPrefix = `${window.location.origin}/assets/vendor-three-`;
-      const isVendorThreeStartupFetch =
-        /failed to fetch|networkerror/i.test(message) &&
-        stack.includes(vendorThreeOriginPrefix);
-
-      if (!matchesSceneAsset && !isVendorThreeStartupFetch) return;
-      event.preventDefault();
-      if (!dracoErrorReportedRef.current) {
-        dracoErrorReportedRef.current = true;
-        if (typeof console !== "undefined" && typeof console.warn === "function") {
-          console.warn("[3d] Falling back to static poster: decoder or model asset failed.");
-        }
-        failPermanently();
-      }
-    };
-
-    window.addEventListener("unhandledrejection", onUnhandledRejection);
-    return () => window.removeEventListener("unhandledrejection", onUnhandledRejection);
-  }, [webglSupported, permanentlyFailed, failPermanently]);
 
   const handleCreated = useCallback(
     ({ gl }) => {
