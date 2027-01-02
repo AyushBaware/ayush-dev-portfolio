@@ -1,14 +1,14 @@
-import { lazy } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { StudioProvider } from "./context/StudioContext";
+import { createLazyRoute } from "./lib/lazyRoute";
 import MainLayout from "./layouts/MainLayout";
 import Home from "./pages/Home";
 
-const About = lazy(() => import("./pages/About"));
-const Skills = lazy(() => import("./pages/Skills"));
-const Projects = lazy(() => import("./pages/Projects"));
-const Contact = lazy(() => import("./pages/Contact"));
-const NotFound = lazy(() => import("./pages/NotFound"));
+const About = createLazyRoute(() => import("./pages/About"));
+const Skills = createLazyRoute(() => import("./pages/Skills"));
+const Projects = createLazyRoute(() => import("./pages/Projects"));
+const Contact = createLazyRoute(() => import("./pages/Contact"));
+const NotFound = createLazyRoute(() => import("./pages/NotFound"));
 
 function App() {
   return (

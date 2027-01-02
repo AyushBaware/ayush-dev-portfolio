@@ -5,6 +5,7 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import ClickRipple from "../components/ClickRipple";
 import RobotPoster from "../components/RobotPoster";
+import RouteErrorBoundary from "../components/RouteErrorBoundary";
 import CanvasErrorBoundary from "../components/3d/CanvasErrorBoundary";
 import { shouldSkip3DForDataSaver } from "../components/3d/qualityManager";
 import { useTheme } from "../context/ThemeContext";
@@ -132,11 +133,13 @@ export default function MainLayout() {
                 exit={PAGE_TRANSITION.exit}
                 className="w-full"
               >
-                <Suspense
-                  fallback={<div className="min-h-[60vh]" aria-hidden="true" />}
-                >
-                  {outlet}
-                </Suspense>
+                <RouteErrorBoundary resetKey={location.pathname}>
+                  <Suspense
+                    fallback={<div className="min-h-[60vh]" aria-hidden="true" />}
+                  >
+                    {outlet}
+                  </Suspense>
+                </RouteErrorBoundary>
               </motion.div>
             </AnimatePresence>
           </main>
