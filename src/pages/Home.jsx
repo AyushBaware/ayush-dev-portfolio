@@ -298,7 +298,7 @@ export default function Home() {
 
                     <div className="mt-auto flex flex-wrap items-center gap-4 pt-6">
                       <Link
-                        to={`/projects#${project.id}`}
+                        to={`/projects/${project.id}`}
                         className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
                       >
                         <span>Case study</span>

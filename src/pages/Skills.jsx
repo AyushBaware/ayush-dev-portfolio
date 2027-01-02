@@ -117,7 +117,7 @@ export default function Skills() {
                         return (
                           <li key={item}>
                             <Link
-                              to={`/projects#${direct.id}`}
+                              to={`/projects/${direct.id}`}
                               title={`See ${direct.title}`}
                               className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-solid)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                             >
@@ -148,7 +148,7 @@ export default function Skills() {
                       {linked.map((project) => (
                         <Link
                           key={project.id}
-                          to={`/projects#${project.id}`}
+                          to={`/projects/${project.id}`}
                           className="font-medium text-[var(--accent)] underline decoration-[var(--border-hover)] underline-offset-2 transition-colors hover:text-[var(--accent-hover)]"
                         >
                           {project.title}

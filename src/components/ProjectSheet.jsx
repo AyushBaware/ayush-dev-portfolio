@@ -72,6 +72,11 @@ export default function ProjectSheet({ project, onClose }) {
   const sheetRef = useRef(null);
   const closeBtnRef = useRef(null);
   const openerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     openerRef.current = document.activeElement;
@@ -85,7 +90,7 @@ export default function ProjectSheet({ project, onClose }) {
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -113,11 +118,12 @@ export default function ProjectSheet({ project, onClose }) {
       window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
-      if (openerRef.current && typeof openerRef.current.focus === "function") {
-        openerRef.current.focus();
+      const opener = openerRef.current;
+      if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === "function") {
+        opener.focus();
       }
     };
-  }, [onClose]);
+  }, []);
 
   if (typeof document === "undefined" || !project) return null;
 

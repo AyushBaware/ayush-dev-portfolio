@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { FiArrowRight, FiExternalLink, FiGithub } from "react-icons/fi";
@@ -83,11 +83,25 @@ function ProjectMedia({ project }) {
   );
 }
 
-function MobileProjectCard({ project }) {
+function MobileProjectCard({ project, onOpen }) {
   return (
     <Link
       to={`/projects/${project.id}`}
+      data-project-card={project.id}
       data-accent-color={project.accentColor}
+      onClick={(e) => {
+        if (
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey ||
+          e.button !== 0
+        ) {
+          return;
+        }
+        e.preventDefault();
+        onOpen(project.id);
+      }}
       className="glass-panel flex items-start gap-3.5 rounded-xl p-3.5 transition-colors hover:border-[var(--border-hover)]"
     >
       <div className="w-[104px] shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]">
@@ -152,10 +166,132 @@ export default function Projects() {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
   const { setProjectAccent, projectScrollRef } = useStudio();
+  const lastMobileStateRef = useRef({ openerId: null, scrollY: 0, openedFromList: false });
+  const prevSlugRef = useRef(slug || null);
+  const wasPhoneRef = useRef(isPhone);
+
+  const hashId = location.hash ? location.hash.replace(/^#/, "").trim() : "";
+  const hashMatchedProject =
+    !slug && hashId ? projects.find((p) => p.id === hashId) || null : null;
 
   const selectedProject = slug
     ? projects.find((p) => p.id === slug) || null
-    : null;
+    : hashMatchedProject;
+
+  // Canonicalize legacy /projects#<id> URLs to /projects/<id> without adding a dead history entry.
+  useEffect(() => {
+    if (!slug && hashMatchedProject) {
+      navigate(`/projects/${hashMatchedProject.id}`, {
+        replace: true,
+        state: location.state,
+      });
+    }
+  }, [slug, hashMatchedProject, location.state, navigate]);
+
+  const handleOpenMobileProject = useCallback(
+    (projectId) => {
+      const scrollY = window.scrollY;
+      lastMobileStateRef.current = {
+        openerId: projectId,
+        scrollY,
+        openedFromList: true,
+      };
+      navigate(`/projects/${projectId}`, {
+        state: {
+          openedFromList: true,
+          openerId: projectId,
+          scrollY,
+        },
+      });
+    },
+    [navigate]
+  );
+
+  const handleCloseSheet = useCallback(() => {
+    const navState = location.state || {};
+    const openerId = navState.openerId || lastMobileStateRef.current.openerId || slug || null;
+    const scrollY =
+      typeof navState.scrollY === "number"
+        ? navState.scrollY
+        : lastMobileStateRef.current.scrollY || 0;
+    const openedFromList = Boolean(
+      navState.openedFromList || lastMobileStateRef.current.openedFromList
+    );
+
+    lastMobileStateRef.current = {
+      openerId,
+      scrollY,
+      openedFromList: false,
+    };
+
+    if (openedFromList) {
+      navigate(-1);
+    } else {
+      navigate("/projects", {
+        replace: true,
+        state: { restoreFocusId: openerId, restoreScrollY: scrollY },
+      });
+    }
+  }, [location.state, navigate, slug]);
+
+  // Restore focus & scroll position after closing the mobile sheet (including browser Back).
+  useEffect(() => {
+    const prevSlug = prevSlugRef.current;
+    prevSlugRef.current = slug || null;
+    if (!isPhone || slug || !prevSlug) return undefined;
+
+    const restoreId =
+      location.state?.restoreFocusId ||
+      lastMobileStateRef.current.openerId ||
+      prevSlug;
+    const restoreScrollY =
+      typeof location.state?.restoreScrollY === "number"
+        ? location.state.restoreScrollY
+        : lastMobileStateRef.current.scrollY;
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (typeof restoreScrollY === "number" && restoreScrollY > 0) {
+        window.scrollTo({ top: restoreScrollY, left: 0, behavior: "instant" });
+      }
+      if (restoreId) {
+        const card = document.querySelector(`[data-project-card="${restoreId}"]`);
+        if (card instanceof HTMLElement) {
+          card.focus({ preventScroll: true });
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isPhone, slug, location.state]);
+
+  // Scroll to anchored project on tablet/desktop once the target element is actually laid out.
+  useEffect(() => {
+    const becameDesktop = wasPhoneRef.current && !isPhone;
+    wasPhoneRef.current = isPhone;
+
+    const targetId = !isPhone ? selectedProject?.id || "" : "";
+    if (!targetId) return undefined;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    let innerRaf = null;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        const el = document.getElementById(targetId);
+        if (!el) return;
+        el.scrollIntoView({
+          behavior: prefersReduced || becameDesktop ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf !== null) window.cancelAnimationFrame(innerRaf);
+    };
+  }, [selectedProject?.id, isPhone]);
 
   // Drive gentle camera parallax & accent light shifts from scroll without re-rendering
   useEffect(() => {
@@ -216,19 +352,8 @@ export default function Projects() {
     };
   }, [isPhone, projectScrollRef, setProjectAccent]);
 
-  // Scroll to anchored project (#id or desktop/tablet direct /projects/:slug)
-  useEffect(() => {
-    const targetId =
-      location.hash?.replace("#", "") || (!isPhone && slug ? slug : "");
-    if (!targetId) return;
-    const timer = window.setTimeout(() => {
-      const el = document.getElementById(targetId);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [location.hash, slug, isPhone]);
+  // Keep scroll-linked camera & accent observer active across project cards.
+  // (Anchor scrolling is handled in the effect above once the element is laid out.)
 
   // Unknown slug → clean 404
   if (slug && !selectedProject) {
@@ -250,7 +375,11 @@ export default function Projects() {
           </h2>
           <div className="flex flex-col gap-3">
             {featuredProjects.map((project) => (
-              <MobileProjectCard key={project.id} project={project} />
+              <MobileProjectCard
+                key={project.id}
+                project={project}
+                onOpen={handleOpenMobileProject}
+              />
             ))}
           </div>
         </div>
@@ -261,7 +390,11 @@ export default function Projects() {
           </h2>
           <div className="flex flex-col gap-3">
             {otherProjects.map((project) => (
-              <MobileProjectCard key={project.id} project={project} />
+              <MobileProjectCard
+                key={project.id}
+                project={project}
+                onOpen={handleOpenMobileProject}
+              />
             ))}
           </div>
         </div>
@@ -272,7 +405,11 @@ export default function Projects() {
           </h2>
           <div className="flex flex-col gap-3">
             {buildingProjects.map((project) => (
-              <MobileProjectCard key={project.id} project={project} />
+              <MobileProjectCard
+                key={project.id}
+                project={project}
+                onOpen={handleOpenMobileProject}
+              />
             ))}
           </div>
         </div>
@@ -504,7 +641,7 @@ export default function Projects() {
         {isPhone && selectedProject && (
           <ProjectSheet
             project={selectedProject}
-            onClose={() => navigate("/projects")}
+            onClose={handleCloseSheet}
           />
         )}
       </AnimatePresence>
