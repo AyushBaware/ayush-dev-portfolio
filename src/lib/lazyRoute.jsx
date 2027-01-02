@@ -1,4 +1,4 @@
-import { createContext, lazy, useContext, useState } from "react";
+import { createContext, lazy, useContext } from "react";
 
 const RELOAD_GUARD_KEY = "portfolio_route_reload_guard";
 
@@ -34,43 +34,36 @@ export function markOneShotReload(pathname) {
 }
 
 /**
- * Wraps a dynamic route import so a rejected promise is never permanently cached.
- * Successful imports are cached normally for instant subsequent visits.
+ * Wraps a dynamic route import keyed strictly by retryVersion.
+ * - Never recreates a rejected React.lazy wrapper on the same retryVersion (avoids retry loops).
+ * - Creates a fresh React.lazy wrapper whenever RouteErrorBoundary increments retryVersion.
+ * - Caches resolved components permanently for instant repeat navigation.
  */
 export function createLazyRoute(loader) {
   let resolvedComponent = null;
   let lastVersion = -1;
-  let lastFailed = false;
-  let currentLazy = null;
+  let lastLazy = null;
 
-  function getLazy(retryVersion) {
+  function getLazyForVersion(version) {
     if (resolvedComponent) {
       return resolvedComponent;
     }
-    if (!currentLazy || lastFailed || lastVersion !== retryVersion) {
-      lastVersion = retryVersion;
-      lastFailed = false;
-      currentLazy = lazy(() =>
-        loader()
-          .then((mod) => {
-            resolvedComponent = mod.default;
-            clearRouteReloadGuard();
-            return mod;
-          })
-          .catch((err) => {
-            lastFailed = true;
-            throw err;
-          })
+    if (version !== lastVersion || !lastLazy) {
+      lastVersion = version;
+      lastLazy = lazy(() =>
+        loader().then((mod) => {
+          resolvedComponent = mod.default;
+          clearRouteReloadGuard();
+          return mod;
+        })
       );
     }
-    return currentLazy;
+    return lastLazy;
   }
 
   return function LazyRouteComponent(props) {
     const retryVersion = useContext(RouteRetryContext);
-    const [LazyTarget] = useState(() => getLazy(retryVersion));
-    // Track retry version changes on remount cleanly without mutating during render.
-    const Component = resolvedComponent || LazyTarget;
+    const Component = resolvedComponent || getLazyForVersion(retryVersion);
     return <Component {...props} />;
   };
 }
