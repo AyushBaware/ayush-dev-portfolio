@@ -10,6 +10,7 @@ import CanvasErrorBoundary from "../components/3d/CanvasErrorBoundary";
 import { shouldSkip3DForDataSaver } from "../components/3d/qualityManager";
 import { useTheme } from "../context/ThemeContext";
 import { PAGE_TRANSITION } from "../lib/motion";
+import { CANVAS_FADE_EASE, SCENE_CROSSFADE_MS } from "../lib/robotFraming";
 
 const CanvasStage = lazy(() => import("../components/3d/CanvasStage"));
 
@@ -119,7 +120,7 @@ export default function MainLayout() {
             pathname={location.pathname}
             visible={showPoster}
             reducedMotion={reducedMotion}
-            animateFloat={!reducedMotion && sceneState === "loading"}
+            animateFloat={!reducedMotion && !skip3DForDataSaver && sceneState !== "fallback"}
           />
 
           {!skip3DForDataSaver && shouldLoad3D && sceneState !== "fallback" && (
@@ -128,7 +129,9 @@ export default function MainLayout() {
               className="absolute inset-0 h-full w-full"
               style={{
                 opacity: canvasReady ? 1 : 0,
-                transition: reducedMotion ? "none" : "opacity 340ms cubic-bezier(0.22, 1, 0.36, 1)",
+                transition: reducedMotion
+                  ? "none"
+                  : `opacity ${SCENE_CROSSFADE_MS}ms ${CANVAS_FADE_EASE}`,
               }}
             >
               <CanvasErrorBoundary onError={handleCanvasFallback} fallback={null}>

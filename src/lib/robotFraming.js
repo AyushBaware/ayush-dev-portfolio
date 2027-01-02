@@ -17,6 +17,12 @@ export const POSTER_PATHS_SM = {
 
 export const POSTER_SIZES = "(max-width: 639px) 320px, (max-width: 1023px) 420px, 560px";
 
+// Shared crossfade timing and complementary easing curves:
+// canvas eases out while poster eases in over the same duration so combined alpha stays >= 0.96.
+export const SCENE_CROSSFADE_MS = 360;
+export const CANVAS_FADE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+export const POSTER_FADE_EASE = "cubic-bezier(0.55, 0, 1, 0.45)";
+
 export const POSTER_META = {
   dark: {
     width: 560,

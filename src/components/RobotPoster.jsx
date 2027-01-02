@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  POSTER_FADE_EASE,
   POSTER_META,
   POSTER_PATHS,
   POSTER_PATHS_SM,
   POSTER_SIZES,
+  SCENE_CROSSFADE_MS,
   computeRobotFraming,
   computeViewportAtZ0,
   projectFramingToScreen,
@@ -18,8 +20,8 @@ function readScreenSize() {
 
 /**
  * Lightweight theme-matched robot poster aligned to the exact Three.js camera framing.
- * Renders underneath the live canvas until WebGL paints a verified model frame,
- * and doubles as the complete visual fallback when WebGL is unavailable.
+ * Coordinates a simultaneous opacity crossfade with the live canvas (ease-in fade-out
+ * paired with canvas ease-out fade-in) and unmounts only after the transition finishes.
  */
 export default function RobotPoster({
   isDark,
@@ -31,6 +33,19 @@ export default function RobotPoster({
   const [size, setSize] = useState(readScreenSize);
   const [mounted, setMounted] = useState(visible);
   const [prevVisible, setPrevVisible] = useState(visible);
+  const visibleRef = useRef(visible);
+  const unmountTimerRef = useRef(null);
+
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
+
+  const clearUnmountTimer = useCallback(() => {
+    if (unmountTimerRef.current !== null) {
+      window.clearTimeout(unmountTimerRef.current);
+      unmountTimerRef.current = null;
+    }
+  }, []);
 
   if (visible !== prevVisible) {
     setPrevVisible(visible);
@@ -58,11 +73,39 @@ export default function RobotPoster({
   }, []);
 
   useEffect(() => {
-    if (visible || !mounted) return undefined;
-    const delayMs = reducedMotion ? 0 : 320;
-    const timer = window.setTimeout(() => setMounted(false), delayMs);
-    return () => window.clearTimeout(timer);
-  }, [visible, mounted, reducedMotion]);
+    if (visible) {
+      clearUnmountTimer();
+      return undefined;
+    }
+    if (!mounted) return undefined;
+
+    if (reducedMotion) {
+      const id = window.setTimeout(() => {
+        if (!visibleRef.current) setMounted(false);
+      }, 0);
+      unmountTimerRef.current = id;
+      return clearUnmountTimer;
+    }
+
+    // Fallback cleanup in case transitionend is skipped (e.g. background tab or interrupted transition).
+    unmountTimerRef.current = window.setTimeout(() => {
+      unmountTimerRef.current = null;
+      if (!visibleRef.current) setMounted(false);
+    }, SCENE_CROSSFADE_MS + 140);
+
+    return clearUnmountTimer;
+  }, [visible, mounted, reducedMotion, clearUnmountTimer]);
+
+  const handleTransitionEnd = useCallback(
+    (e) => {
+      if (e.target !== e.currentTarget || e.propertyName !== "opacity") return;
+      if (!visibleRef.current) {
+        clearUnmountTimer();
+        setMounted(false);
+      }
+    },
+    [clearUnmountTimer]
+  );
 
   const themeKey = isDark ? "dark" : "light";
   const src = POSTER_PATHS[themeKey];
@@ -77,16 +120,21 @@ export default function RobotPoster({
 
   if (!mounted) return null;
 
+  const targetOpacity = visible ? box.opacity : 0;
+
   return (
     <div
       aria-hidden="true"
+      onTransitionEnd={handleTransitionEnd}
       className="pointer-events-none absolute top-0 left-0 select-none will-change-transform"
       style={{
         width: `${box.width.toFixed(1)}px`,
         height: `${box.height.toFixed(1)}px`,
         transform: `translate3d(${box.left.toFixed(1)}px, ${box.top.toFixed(1)}px, 0)`,
-        opacity: box.opacity,
-        transition: reducedMotion ? "none" : "opacity 220ms ease",
+        opacity: targetOpacity,
+        transition: reducedMotion
+          ? "none"
+          : `opacity ${SCENE_CROSSFADE_MS}ms ${POSTER_FADE_EASE}`,
       }}
     >
       <img
