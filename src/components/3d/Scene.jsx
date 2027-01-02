@@ -133,7 +133,7 @@ export default function Scene({
   const reducedFramesLeftRef = useRef(3);
   const lastFrameWallMsRef = useRef(null);
   const shadowFrameCounterRef = useRef(0);
-  const shadowDirtyRef = useRef(true);
+  const shadowDirtyRef = useRef(false);
   const qualityDirtyRef = useRef(true);
   const cachedFramingRef = useRef(null);
   const resizeDirtyRef = useRef(true);
@@ -255,13 +255,19 @@ export default function Scene({
       compileTokenRef.current += 1;
       activationStartRef.current = null;
       pointerWeightRef.current = 0;
+      if (groupRef.current) {
+        groupRef.current.visible = false;
+      }
+      if (shadowRef.current) {
+        shadowRef.current.visible = false;
+      }
       readyStateRef.current = {
         compiling: false,
         compiled: false,
         frames: 0,
         notified: false,
       };
-      shadowDirtyRef.current = true;
+      shadowDirtyRef.current = false;
       qualityDirtyRef.current = true;
       wake(1000, 3);
     }
@@ -418,8 +424,10 @@ export default function Scene({
       state.gl.shadowMap.enabled = Boolean(preset.shadowsEnabled);
     }
 
-    // Verify model readiness, yield and compile shaders asynchronously when supported,
-    // then wait for 2 painted frames before signaling poster-to-live crossfade.
+    // Keep the robot group hidden (visible=false) until precompilation completes so R3F's
+    // automatic render pass never issues the 137 model draws before shaders are prepared.
+    // Three.js compile(group, camera, targetScene) uses traverse() (not traverseVisible),
+    // compiling against the live lights/fog/Environment even while group.visible === false.
     if (robotMountedRef.current && !readyStateRef.current.notified) {
       const rs = readyStateRef.current;
       if (rs.compiling) {
@@ -429,9 +437,16 @@ export default function Scene({
         rs.compiling = true;
         const token = ++compileTokenRef.current;
         const { gl: renderer, scene: threeScene, camera: threeCamera } = state;
+        const robotGroup = groupRef.current;
 
         const finishCompile = () => {
           if (!mountedRef.current || compileTokenRef.current !== token) return;
+          if (groupRef.current) {
+            groupRef.current.visible = true;
+          }
+          if (shadowRef.current) {
+            shadowRef.current.visible = true;
+          }
           rs.compiling = false;
           rs.compiled = true;
           if (preset.shadowsEnabled) {
@@ -443,19 +458,22 @@ export default function Scene({
         yieldToMain()
           .then(() => {
             if (!mountedRef.current || compileTokenRef.current !== token) return null;
+            if (!robotGroup) return null;
             const supportsParallel = Boolean(
               renderer.extensions?.has?.("KHR_parallel_shader_compile")
             );
             if (supportsParallel && typeof renderer.compileAsync === "function") {
-              return renderer.compileAsync(threeScene, threeCamera);
+              return renderer.compileAsync(robotGroup, threeCamera, threeScene);
             }
-            renderer.compile(threeScene, threeCamera);
+            renderer.compile(robotGroup, threeCamera, threeScene);
             return null;
           })
           .catch(() => {
             if (!mountedRef.current || compileTokenRef.current !== token) return;
             try {
-              renderer.compile(threeScene, threeCamera);
+              if (robotGroup) {
+                renderer.compile(robotGroup, threeCamera, threeScene);
+              }
             } catch {
               // continue rendering normally if precompile fails on a quirky driver
             }
@@ -901,6 +919,7 @@ export default function Scene({
       {shadowTexture && (
         <mesh
           ref={shadowRef}
+          visible={false}
           rotation={[-Math.PI / 2, 0, 0]}
           renderOrder={-1}
         >
@@ -914,8 +933,9 @@ export default function Scene({
         </mesh>
       )}
 
+      {/* Keep hidden until precompilation completes so R3F never emits premature model draws. */}
       {/* Never add dynamic position/scale/rotation JSX props here — useFrame owns flight & idle */}
-      <group ref={groupRef}>
+      <group ref={groupRef} visible={false}>
         <Robot
           targetOpacity={targetOpacity}
           getOpacity={getFlightOpacity}
