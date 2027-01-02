@@ -2,7 +2,6 @@ import { createContext, lazy, useContext, useState } from "react";
 
 const RELOAD_GUARD_KEY = "portfolio_route_reload_guard";
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const RouteRetryContext = createContext(0);
 
 export function clearRouteReloadGuard() {
@@ -38,7 +37,6 @@ export function markOneShotReload(pathname) {
  * Wraps a dynamic route import so a rejected promise is never permanently cached.
  * Successful imports are cached normally for instant subsequent visits.
  */
-// eslint-disable-next-line react-refresh/only-export-components
 export function createLazyRoute(loader) {
   let resolvedComponent = null;
   let lastVersion = -1;
