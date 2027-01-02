@@ -186,14 +186,14 @@ export default function CanvasStage({
         (/\/draco\/|robot_playground/i.test(stack)) ||
         (reason instanceof Event && /\/draco\/|robot_playground/i.test(targetUrl));
 
-      // Three.js DRACOLoader rejects with a bare TypeError("Failed to fetch") when decoder
-      // scripts/wasm fail inside vendor-three before scene initialization completes.
-      const isBareDracoFetch =
+      // In minified production builds, DRACOLoader emits a bare TypeError("Failed to fetch")
+      // whose stack points to our isolated same-origin vendor-three bundle while loading.
+      const vendorThreeOriginPrefix = `${window.location.origin}/assets/vendor-three-`;
+      const isVendorThreeStartupFetch =
         /failed to fetch|networkerror/i.test(message) &&
-        /vendor-three-/.test(stack) &&
-        /draco|GLTFLoader|decodeDracoFile|loadDecoder/i.test(stack);
+        stack.includes(vendorThreeOriginPrefix);
 
-      if (!matchesSceneAsset && !isBareDracoFetch) return;
+      if (!matchesSceneAsset && !isVendorThreeStartupFetch) return;
       event.preventDefault();
       if (!dracoErrorReportedRef.current) {
         dracoErrorReportedRef.current = true;

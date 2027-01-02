@@ -443,7 +443,10 @@ export default function Scene({
         yieldToMain()
           .then(() => {
             if (!mountedRef.current || compileTokenRef.current !== token) return null;
-            if (typeof renderer.compileAsync === "function") {
+            const supportsParallel = Boolean(
+              renderer.extensions?.has?.("KHR_parallel_shader_compile")
+            );
+            if (supportsParallel && typeof renderer.compileAsync === "function") {
               return renderer.compileAsync(threeScene, threeCamera);
             }
             renderer.compile(threeScene, threeCamera);
