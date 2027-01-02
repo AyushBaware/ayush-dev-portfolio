@@ -68,6 +68,16 @@ function ProjectCover({ project }) {
     <div className="relative aspect-video w-full overflow-hidden border-b border-[var(--border)] bg-[var(--bg-subtle)]">
       <img
         src={project.image}
+        srcSet={
+          project.imageThumb
+            ? `${project.imageThumb} 800w, ${project.image} ${project.imageWidth}w`
+            : undefined
+        }
+        sizes={
+          project.imageThumb
+            ? "(max-width: 767px) calc(100vw - 40px), (max-width: 1023px) calc(50vw - 44px), 370px"
+            : undefined
+        }
         alt={project.imageAlt || project.title}
         width={project.imageWidth}
         height={project.imageHeight}

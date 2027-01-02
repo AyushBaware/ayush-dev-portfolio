@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   POSTER_META,
   POSTER_PATHS,
+  POSTER_PATHS_SM,
+  POSTER_SIZES,
   computeRobotFraming,
   computeViewportAtZ0,
   projectFramingToScreen,
@@ -63,6 +65,7 @@ export default function RobotPoster({
 
   const themeKey = isDark ? "dark" : "light";
   const src = POSTER_PATHS[themeKey];
+  const srcSm = POSTER_PATHS_SM[themeKey];
   const meta = POSTER_META[themeKey];
 
   const box = useMemo(() => {
@@ -76,6 +79,8 @@ export default function RobotPoster({
   return (
     <img
       src={src}
+      srcSet={`${srcSm} 380w, ${src} ${meta.width}w`}
+      sizes={POSTER_SIZES}
       alt=""
       aria-hidden="true"
       data-robot-poster="true"

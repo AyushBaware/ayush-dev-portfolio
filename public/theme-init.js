@@ -19,7 +19,10 @@
       preload.rel = 'preload';
       preload.as = 'image';
       preload.type = 'image/webp';
-      preload.href = theme === 'dark' ? '/robot-poster-dark.webp' : '/robot-poster-light.webp';
+      var base = theme === 'dark' ? '/robot-poster-dark' : '/robot-poster-light';
+      preload.href = base + '.webp';
+      preload.setAttribute('imagesrcset', base + '-sm.webp 380w, ' + base + '.webp 560w');
+      preload.setAttribute('imagesizes', '(max-width: 639px) 320px, (max-width: 1023px) 420px, 560px');
       preload.setAttribute('fetchpriority', 'high');
       document.head.appendChild(preload);
     }

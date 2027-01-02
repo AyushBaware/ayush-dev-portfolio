@@ -10,6 +10,13 @@ export const POSTER_PATHS = {
   light: "/robot-poster-light.webp",
 };
 
+export const POSTER_PATHS_SM = {
+  dark: "/robot-poster-dark-sm.webp",
+  light: "/robot-poster-light-sm.webp",
+};
+
+export const POSTER_SIZES = "(max-width: 639px) 320px, (max-width: 1023px) 420px, 560px";
+
 export const POSTER_META = {
   dark: {
     width: 560,
