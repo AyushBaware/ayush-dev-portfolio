@@ -60,8 +60,19 @@ export default function CanvasStage({
   const lossCountRef = useRef(0);
   const restoreTimerRef = useRef(null);
   const dracoErrorReportedRef = useRef(false);
+  const sceneReadyRef = useRef(false);
   const onFallbackRef = useRef(onFallback);
   const onScenePendingRef = useRef(onScenePending);
+  const onSceneReadyRef = useRef(onSceneReady);
+
+  useEffect(() => {
+    onSceneReadyRef.current = onSceneReady;
+  }, [onSceneReady]);
+
+  const handleSceneReady = useCallback(() => {
+    sceneReadyRef.current = true;
+    onSceneReadyRef.current?.();
+  }, []);
 
   useEffect(() => {
     onFallbackRef.current = onFallback;
@@ -138,6 +149,7 @@ export default function CanvasStage({
 
   const handleContextRestored = useCallback(() => {
     clearRestoreTimer();
+    sceneReadyRef.current = false;
     setRestoreEpoch((prev) => prev + 1);
   }, [clearRestoreTimer]);
 
@@ -152,28 +164,36 @@ export default function CanvasStage({
     };
   }, [clearRestoreTimer, handleContextLost, handleContextRestored]);
 
-  // DRACOLoader can reject outside React's ErrorBoundary when decoder assets fail to fetch.
+  // Narrowly guard DRACOLoader / model asset rejections while the initial scene is loading.
+  // Removed once the live scene reports ready so unrelated app rejections are never masked.
   useEffect(() => {
     if (!webglSupported || permanentlyFailed) return undefined;
 
     const onUnhandledRejection = (event) => {
+      if (sceneReadyRef.current) return;
       const reason = event?.reason;
-      const msg = [
-        reason?.message,
-        reason?.stack,
-        reason?.target?.src,
-        reason?.target?.responseURL,
-        typeof reason === "string" ? reason : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      // Three.js DRACOLoader emits generic TypeError('Failed to fetch') or ProgressEvent when
-      // /draco/* assets fail, so also match vendor-three rejections before scene initialization.
-      const is3DFetchFailure =
-        /draco|robot_playground/i.test(msg) ||
-        (/failed to fetch|networkerror|progressevent/i.test(msg) &&
-          /vendor-three|three/i.test(msg));
-      if (!is3DFetchFailure) return;
+      const targetUrl = String(
+        reason?.target?.src || reason?.target?.responseURL || ""
+      );
+      const message = String(reason?.message || (typeof reason === "string" ? reason : ""));
+      const stack = String(reason?.stack || "");
+      const combined = `${message} ${targetUrl}`;
+
+      const matchesSceneAsset =
+        /draco_decoder|draco_wasm_wrapper|\/draco\/|robot_playground-transformed\.glb|DRACOLoader/i.test(
+          combined
+        ) ||
+        (/\/draco\/|robot_playground/i.test(stack)) ||
+        (reason instanceof Event && /\/draco\/|robot_playground/i.test(targetUrl));
+
+      // Three.js DRACOLoader rejects with a bare TypeError("Failed to fetch") when decoder
+      // scripts/wasm fail inside vendor-three before scene initialization completes.
+      const isBareDracoFetch =
+        /failed to fetch|networkerror/i.test(message) &&
+        /vendor-three-/.test(stack) &&
+        /draco|GLTFLoader|decodeDracoFile|loadDecoder/i.test(stack);
+
+      if (!matchesSceneAsset && !isBareDracoFetch) return;
       event.preventDefault();
       if (!dracoErrorReportedRef.current) {
         dracoErrorReportedRef.current = true;
@@ -240,7 +260,7 @@ export default function CanvasStage({
       >
         <Suspense fallback={null}>
           <Scene
-            onSceneReady={onSceneReady}
+            onSceneReady={handleSceneReady}
             restoreEpoch={restoreEpoch}
             reducedMotion={reducedMotion}
             tabHidden={tabHidden}

@@ -13,16 +13,26 @@ function extractSameOriginChunkUrl(error) {
   const message = String(error?.message || "");
   const origin = window.location.origin;
 
-  // Match full same-origin .js URLs (e.g. Chrome's "Failed to fetch dynamically imported module: http://...")
+  const candidates = [];
   const absMatch = message.match(/https?:\/\/[^\s"'()]+?\.js(?:\?[^\s"'()]*)?/i);
-  if (absMatch && absMatch[0].startsWith(origin)) {
-    return absMatch[0];
-  }
-
-  // Match root-relative asset paths if reported without origin
+  if (absMatch) candidates.push(absMatch[0]);
   const relMatch = message.match(/(\/assets\/[^\s"'()]+?\.js(?:\?[^\s"'()]*)?)/i);
-  if (relMatch) {
-    return origin + relMatch[1];
+  if (relMatch) candidates.push(relMatch[1]);
+
+  for (const raw of candidates) {
+    try {
+      const parsed = new URL(raw, origin);
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.origin === origin &&
+        parsed.pathname.startsWith("/assets/") &&
+        parsed.pathname.endsWith(".js")
+      ) {
+        return parsed.href;
+      }
+    } catch {
+      // ignore malformed URL fragments inside error messages
+    }
   }
 
   return null;
