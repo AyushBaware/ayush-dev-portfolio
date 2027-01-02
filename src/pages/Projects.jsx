@@ -56,6 +56,7 @@ function ProjectMedia({ project }) {
             alt={project.imageAlt || project.title}
             width={project.imageWidth}
             height={project.imageHeight}
+            loading="lazy"
             decoding="async"
             className="h-full w-auto object-cover object-top"
           />
@@ -71,6 +72,7 @@ function ProjectMedia({ project }) {
         alt={project.imageAlt || project.title}
         width={project.imageWidth}
         height={project.imageHeight}
+        loading="lazy"
         decoding="async"
         className="h-full w-full object-cover"
       />
@@ -118,6 +120,8 @@ function MobileProjectCard({ project, onOpen }) {
               alt={project.imageAlt || project.title}
               width={project.imageWidth}
               height={project.imageHeight}
+              loading="lazy"
+              decoding="async"
               className="h-full w-auto rounded-[4px] object-cover object-top"
             />
           </div>
@@ -127,6 +131,8 @@ function MobileProjectCard({ project, onOpen }) {
             alt={project.imageAlt || project.title}
             width={project.imageWidth}
             height={project.imageHeight}
+            loading="lazy"
+            decoding="async"
             className="aspect-video w-full object-cover"
           />
         )}

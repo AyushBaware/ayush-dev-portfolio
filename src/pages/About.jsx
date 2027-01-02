@@ -66,6 +66,9 @@ export default function About({ photo = "/ayush-profile.jpeg", javaUrl, awsUrl }
                 <img
                   src={photo}
                   alt="Ayush Baware"
+                  width={1254}
+                  height={1254}
+                  decoding="async"
                   onError={() => setFailed(true)}
                 />
               ) : (

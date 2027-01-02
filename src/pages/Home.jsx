@@ -71,6 +71,7 @@ function ProjectCover({ project }) {
         alt={project.imageAlt || project.title}
         width={project.imageWidth}
         height={project.imageHeight}
+        loading="lazy"
         decoding="async"
         className="h-full w-full object-cover"
       />

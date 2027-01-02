@@ -129,7 +129,11 @@ export default function MainLayout() {
                 exit={PAGE_TRANSITION.exit}
                 className="w-full"
               >
-                {outlet}
+                <Suspense
+                  fallback={<div className="min-h-[60vh]" aria-hidden="true" />}
+                >
+                  {outlet}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           </main>
